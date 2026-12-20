@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Image2Gdram.Video.Mf</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Image2Gdram.Core\Image2Gdram.Core.csproj" />
+    <InternalsVisibleTo Include="Image2Gdram.Video.Mf.Tests" />
+  </ItemGroup>
+
+</Project>

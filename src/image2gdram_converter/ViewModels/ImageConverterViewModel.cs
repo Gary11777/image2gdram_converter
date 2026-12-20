@@ -12,6 +12,7 @@ using Image2Gdram.Core.Presets;
 using Image2Gdram.Core.Processing;
 using Image2Gdram.Core.Settings;
 using Image2Gdram.Core.Text;
+using Image2Gdram.Core.Video;
 using image2gdram_converter.Services;
 
 namespace image2gdram_converter.ViewModels;
@@ -25,6 +26,8 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
     private readonly IClipboardService _clipboard;
     private readonly IRecalcScheduler _scheduler;
     private readonly IImageDecoder _decoder;
+    private readonly IVideoDecoder? _videoDecoder;
+    private IVideoFrameSource? _videoSource;
     private readonly PresetCatalog _catalog;
     private readonly UserPresetStore _users;
     private readonly PackerRegistry _packers = PackerRegistry.CreateDefault();
@@ -115,7 +118,8 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         IImageDecoder decoder,
         PresetCatalog catalog,
         UserPresetStore userPresets,
-        ImageTabParameters initial)
+        ImageTabParameters initial,
+        IVideoDecoder? videoDecoder = null)
     {
         _loc = localization;
         _dialogs = dialogs;
@@ -123,6 +127,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         _clipboard = clipboard;
         _scheduler = scheduler;
         _decoder = decoder;
+        _videoDecoder = videoDecoder;
         _catalog = catalog;
         _users = userPresets;
         Backgrounds = OptionLists.Backgrounds(localization);
@@ -426,6 +431,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
     public void UnloadPixels()
     {
+        DisposeVideoSource();
         _image = null;
         _pending = null;
         _crop = null;
@@ -436,6 +442,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
     public void ResetSession()
     {
+        DisposeVideoSource();
         _image = null;
         _sourcePath = null;
         _edits.Clear();
@@ -807,15 +814,26 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         OpenImageCommand.NotifyCanExecuteChanged();
         try
         {
+            if (IsVideoFile(path))
+            {
+                await LoadVideoAsync(path).ConfigureAwait(true);
+                return;
+            }
+
             DecodedImage decoded = await Task.Run(() => _decoder.Decode(path)).ConfigureAwait(true);
             if (HasEdits && !ConfirmStep())
             {
                 return;
             }
 
+            DisposeVideoSource();
             LoadDecoded(decoded, path, resetFrame: true, userAction: true);
             _openFolder = Path.GetDirectoryName(path);
             FileUsed?.Invoke(path, SessionFolder.OpenImage);
+        }
+        catch (VideoLoadException ex)
+        {
+            _dialogs.Alert(UserText.VideoLoad(_loc, ex));
         }
         catch (ImageLoadException ex)
         {
@@ -830,6 +848,74 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
             _busy = false;
             OpenImageCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    /// <summary>Признак видео по содержимому файла (бокс ftyp, N-93), а не по расширению.</summary>
+    private static bool IsVideoFile(string path)
+    {
+        try
+        {
+            byte[] header = new byte[4096];
+            int read;
+            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                read = stream.Read(header, 0, header.Length);
+            }
+
+            return VideoFileSniffer.IsVideo(header.AsSpan(0, read));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task LoadVideoAsync(string path)
+    {
+        if (_videoDecoder is null)
+        {
+            _dialogs.Alert(_loc.Get("Error.Video.NotAvailable"));
+            return;
+        }
+
+        IVideoFrameSource source;
+        VideoFrame frame;
+        try
+        {
+            source = await Task.Run(() => _videoDecoder.Open(path)).ConfigureAwait(true);
+            try
+            {
+                frame = await Task.Run(() => source.ReadFrameAt(TimeSpan.Zero)).ConfigureAwait(true);
+            }
+            catch
+            {
+                source.Dispose();
+                throw;
+            }
+        }
+        catch (VideoLoadException ex)
+        {
+            _dialogs.Alert(UserText.VideoLoad(_loc, ex));
+            return;
+        }
+
+        if (HasEdits && !ConfirmStep())
+        {
+            source.Dispose();
+            return;
+        }
+
+        DisposeVideoSource();
+        _videoSource = source;
+        LoadDecoded(new DecodedImage(ImageFileFormat.Video, new[] { frame.Image }), path, resetFrame: true, userAction: true);
+        _openFolder = Path.GetDirectoryName(path);
+        FileUsed?.Invoke(path, SessionFolder.OpenImage);
+    }
+
+    private void DisposeVideoSource()
+    {
+        _videoSource?.Dispose();
+        _videoSource = null;
     }
 
     private void ChoosePreset(Preset? preset)

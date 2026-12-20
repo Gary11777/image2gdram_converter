@@ -18,11 +18,13 @@ src/
   Image2Gdram.Core/             ядро без WPF
   Image2Gdram.Imaging.Wic/      декодер WIC (net8.0-windows)
   Image2Gdram.Fonts.Wpf/        контуры глифов TrueType через WPF (net8.0-windows)
+  Image2Gdram.Video.Mf/         декодер видео на Media Foundation (net8.0-windows, этап V1)
 tests/
   Image2Gdram.Reference/        независимая наивная упаковка (эталон)
   Image2Gdram.Core.Tests/       xUnit: ядро
   Image2Gdram.Imaging.Wic.Tests/ xUnit: декодер WIC
   Image2Gdram.Fonts.Wpf.Tests/  xUnit: контуры глифов системных шрифтов
+  Image2Gdram.Video.Mf.Tests/   xUnit: декодер видео (ролики через Sink Writer, этап V1)
   Image2Gdram.App.Tests/        xUnit: сценарии ViewModel
 tools/
   TestAssetsGenerator/          тестовые изображения, листы шрифтов, эталонные массивы
@@ -35,20 +37,22 @@ docs/                           документация и файлы сост�
 
 | Проект | Путь | Платформа | Тип | Ссылки | Пакеты |
 |---|---|---|---|---|---|
-| `image2gdram_converter` | `src/image2gdram_converter/` | `net8.0-windows` | WinExe (WPF) | `Image2Gdram.Core`, `Image2Gdram.Imaging.Wic`, `Image2Gdram.Fonts.Wpf` | `CommunityToolkit.Mvvm` 8.4.2, `AvalonEdit` 6.3.1.120 (MIT) |
+| `image2gdram_converter` | `src/image2gdram_converter/` | `net8.0-windows` | WinExe (WPF) | `Image2Gdram.Core`, `Image2Gdram.Imaging.Wic`, `Image2Gdram.Fonts.Wpf`, `Image2Gdram.Video.Mf` | `CommunityToolkit.Mvvm` 8.4.2, `AvalonEdit` 6.3.1.120 (MIT) |
 | `Image2Gdram.Core` | `src/Image2Gdram.Core/` | `net8.0` | библиотека | — | — |
 | `Image2Gdram.Imaging.Wic` | `src/Image2Gdram.Imaging.Wic/` | `net8.0-windows` | библиотека | Core | — (WIC из WPF, N-39, N-41) |
 | `Image2Gdram.Fonts.Wpf` | `src/Image2Gdram.Fonts.Wpf/` | `net8.0-windows` | библиотека (`UseWPF`) | Core | — (`FormattedText`, `GlyphTypeface` из WPF, D-15, N-48) |
+| `Image2Gdram.Video.Mf` | `src/Image2Gdram.Video.Mf/` | `net8.0-windows` | библиотека (без WPF) | Core | — (Media Foundation через собственный `[ComImport]`-interop, N-82, N-83) |
 | `Image2Gdram.Reference` | `tests/Image2Gdram.Reference/` | `net8.0` | библиотека | — (Core не используется, N-28) | — |
 | `Image2Gdram.Core.Tests` | `tests/Image2Gdram.Core.Tests/` | `net8.0` | xUnit | Core, Reference, `TestAssetsGenerator` | xUnit, `Microsoft.NET.Test.Sdk` |
 | `Image2Gdram.Imaging.Wic.Tests` | `tests/Image2Gdram.Imaging.Wic.Tests/` | `net8.0-windows` | xUnit | Core, Imaging.Wic, `TestAssetsGenerator` | xUnit, `Microsoft.NET.Test.Sdk` |
 | `Image2Gdram.Fonts.Wpf.Tests` | `tests/Image2Gdram.Fonts.Wpf.Tests/` | `net8.0-windows` | xUnit | Core, Fonts.Wpf | xUnit, `Microsoft.NET.Test.Sdk` |
+| `Image2Gdram.Video.Mf.Tests` | `tests/Image2Gdram.Video.Mf.Tests/` | `net8.0-windows` | xUnit | Core, Video.Mf | xUnit, `Microsoft.NET.Test.Sdk` |
 | `Image2Gdram.App.Tests` | `tests/Image2Gdram.App.Tests/` | `net8.0-windows` | xUnit | приложение, Core | xUnit, `Microsoft.NET.Test.Sdk` |
 | `TestAssetsGenerator` | `tools/TestAssetsGenerator/` | `net8.0` | консоль | `Image2Gdram.Reference` (эталоны, N-28, N-60) | — (PNG — собственный кодировщик, N-39) |
 | `OutputSamples` | `tools/OutputSamples/` | `net8.0` | консоль | Core, `TestAssetsGenerator` | — |
 | `UiProbe` | `tools/UiProbe/` | `net8.0-windows` | консоль (WPF) | приложение | — |
 
-Проекты `Image2Gdram.Reference` и `Image2Gdram.App.Tests` дополняют структуру раздела 4 `agents.md` (решение N-32). ImageSharp не используется (N-39). `WicImageDecoder` — отдельная сборка `Image2Gdram.Imaging.Wic` (N-41); интерфейс `IImageDecoder` — в Core. Тесты декодера — `Image2Gdram.Imaging.Wic.Tests`, не `App.Tests`. По тому же образцу `WpfGlyphOutlineProvider` вынесен в сборку `Image2Gdram.Fonts.Wpf`, а интерфейс `IGlyphOutlineProvider`, заливка и источник TrueType остаются в Core (N-48); тесты на реальных системных шрифтах — `Image2Gdram.Fonts.Wpf.Tests`. Версии тестовых пакетов — N-38 (MIT и Apache-2.0).
+Проекты `Image2Gdram.Reference` и `Image2Gdram.App.Tests` дополняют структуру раздела 4 `agents.md` (решение N-32). ImageSharp не используется (N-39). `WicImageDecoder` — отдельная сборка `Image2Gdram.Imaging.Wic` (N-41); интерфейс `IImageDecoder` — в Core. Тесты декодера — `Image2Gdram.Imaging.Wic.Tests`, не `App.Tests`. По тому же образцу `WpfGlyphOutlineProvider` вынесен в сборку `Image2Gdram.Fonts.Wpf`, а интерфейс `IGlyphOutlineProvider`, заливка и источник TrueType остаются в Core (N-48); тесты на реальных системных шрифтах — `Image2Gdram.Fonts.Wpf.Tests`. Версии тестовых пакетов — N-38 (MIT и Apache-2.0). По тому же образцу извлечение кадров видео (0.1.17, этап V1) живёт в сборке `Image2Gdram.Video.Mf`: интерфейсы `IVideoDecoder`/`IVideoFrameSource` и типы — в Core (`Image2Gdram.Core.Video`, N-83), реализация на Media Foundation — в `net8.0-windows` без WPF, interop собственный на `[ComImport]` (N-82); тесты на сгенерированных через Sink Writer роликах — `Image2Gdram.Video.Mf.Tests` (N-91).
 
 ```mermaid
 flowchart LR
@@ -57,6 +61,10 @@ flowchart LR
     Wic --> Core
     App --> FontsWpf["Image2Gdram.Fonts.Wpf"]
     FontsWpf --> Core
+    App --> VideoMf["Image2Gdram.Video.Mf"]
+    VideoMf --> Core
+    VideoMfTests["Image2Gdram.Video.Mf.Tests"] --> VideoMf
+    VideoMfTests --> Core
     FontsWpfTests["Image2Gdram.Fonts.Wpf.Tests"] --> FontsWpf
     CoreTests["Image2Gdram.Core.Tests"] --> Core
     CoreTests --> Ref["Image2Gdram.Reference"]
@@ -71,6 +79,7 @@ flowchart LR
 ### Правила зависимостей
 
 - Core не ссылается на WPF и не содержит строк интерфейса: предупреждения и ошибки Core возвращает кодами с параметрами (`Diagnostic`), текст для пользователя берётся из словаря приложения. Тексты внутри генерируемых файлов (заголовок-комментарий на русском) — часть формата вывода и живут в Core.
+- Media Foundation только в `Image2Gdram.Video.Mf` (`net8.0-windows`, без WPF): интерфейсы видео — в Core, ошибки видео — кодами `VideoLoadError` (N-88), текст — из словаря приложения. COM-объекты освобождаются детерминированно в `Dispose`, чтобы файл видео не оставался занятым (N-82).
 - ImageSharp нет (N-39, K-05). WIC (`System.Windows.Media.Imaging`) только в `WicImageDecoder` в проекте `net8.0-windows`. Типы шрифтов WPF (`FormattedText`, `GlyphTypeface`) только в `Image2Gdram.Fonts.Wpf`; растеризация контуров — собственный код Core (D-15). Core остаётся `net8.0` без WPF. `TestAssetsGenerator` пишет PNG собственным кодировщиком, без NuGet. Поворот, масштабирование, серое и дизеринг — собственный код над `RgbaImage`.
 - `Image2Gdram.Reference` не ссылается на Core и не делит с ним исходники.
 - Приложение: MVVM на CommunityToolkit.Mvvm; в code-behind только визуальная логика (мышь в сетке, прокрутка).

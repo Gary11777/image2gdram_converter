@@ -47,4 +47,8 @@ public sealed class VideoLoadException : Exception
 
     /// <summary>FourCC кодека при <see cref="VideoLoadError.CodecMissing"/>.</summary>
     public string? FourCC { get; }
+
+    public int? Width { get; init; }
+
+    public int? Height { get; init; }
 }

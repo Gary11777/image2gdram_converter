@@ -128,14 +128,14 @@
     <sys:String x:Key="Dialog.RenamePreset">Новое имя пресета</sys:String>
     <sys:String x:Key="Dialog.DeletePreset">Удалить пресет «{0}»?</sys:String>
 
-    <sys:String x:Key="File.ImageFilter">Изображения|*.bmp;*.png;*.jpg;*.jpeg;*.gif|Все файлы|*.*</sys:String>
+    <sys:String x:Key="File.ImageFilter">Изображения и видео|*.bmp;*.png;*.jpg;*.jpeg;*.gif;*.mp4;*.mov;*.m4v;*.3gp|Изображения|*.bmp;*.png;*.jpg;*.jpeg;*.gif|Видео|*.mp4;*.mov;*.m4v;*.3gp|Все файлы|*.*</sys:String>
     <sys:String x:Key="File.ProjectFilter">Проект ImageIU|*.iiu|Все файлы|*.*</sys:String>
     <sys:String x:Key="File.SaveOutputTitle">Сохранить Код</sys:String>
     <sys:String x:Key="File.SaveOutputFilter">Файлы кода ({0})|{1}</sys:String>
 
     <sys:String x:Key="Hover.Cell" xml:space="preserve">X: {0}    Y: {1}    Байт: 0x{2} ({3})    Значение байта: 0x{4}  {5}    Бит: {6}    Значение бита: {7}</sys:String>
     <sys:String x:Key="Hover.Frame" xml:space="preserve">{0}    Кадр: {1}    Байт в кадре: 0x{2} ({3})</sys:String>
-    <sys:String x:Key="Code.NoImage">Откройте изображение BMP, PNG, JPEG или GIF.</sys:String>
+    <sys:String x:Key="Code.NoImage">Откройте изображение BMP, PNG, JPEG, GIF или видео MP4, MOV, M4V, 3GP.</sys:String>
     <sys:String x:Key="Status.Result">{0}x{1}, {2}</sys:String>
     <sys:String x:Key="Status.CropFragment">Фрагмент {0} x {1}</sys:String>
 
@@ -146,6 +146,14 @@
     <sys:String x:Key="Error.Image.Unsupported">Файл не является изображением BMP, PNG, JPEG или GIF.</sys:String>
     <sys:String x:Key="Error.Image.Corrupted">Файл изображения повреждён или обрезан.</sys:String>
     <sys:String x:Key="Error.Image.IoError">Не удалось прочитать файл: {0}</sys:String>
+    <sys:String x:Key="Error.Video.NotAvailable">Поддержка видео недоступна в этой сборке программы.</sys:String>
+    <sys:String x:Key="Error.Video.Unsupported">Файл не является поддерживаемым видео (MP4, MOV, M4V, 3GP).</sys:String>
+    <sys:String x:Key="Error.Video.NoVideoStream">В файле нет видеопотока.</sys:String>
+    <sys:String x:Key="Error.Video.CodecMissing">Нет декодера для кодека {0}. Для HEVC установите «Расширения для видео HEVC» из Microsoft Store или снимайте в режиме «Наиболее совместимый».</sys:String>
+    <sys:String x:Key="Error.Video.Corrupted">Файл видео повреждён или обрезан.</sys:String>
+    <sys:String x:Key="Error.Video.IoError">Не удалось прочитать файл видео: {0}</sys:String>
+    <sys:String x:Key="Error.Video.TooLarge">Кадр видео {0}x{1} больше допустимого {2}x{2}.</sys:String>
+    <sys:String x:Key="Error.Video.MediaFoundationUnavailable">Компонент Media Foundation недоступен в этой версии Windows.</sys:String>
     <sys:String x:Key="Error.Language.NotFound">Словарь интерфейса Languages\{0}.xaml не найден, используется русский язык.</sys:String>
     <sys:String x:Key="Error.Language.InvalidName">Недопустимое имя языка в settings.json: {0}. Используется русский язык.</sys:String>
     <sys:String x:Key="Error.Language.Broken">Словарь интерфейса Languages\{0}.xaml повреждён, используется русский язык.</sys:String>

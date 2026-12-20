@@ -7,6 +7,7 @@ using Image2Gdram.Core.Imaging;
 using Image2Gdram.Core.Presets;
 using Image2Gdram.Core.Projects;
 using Image2Gdram.Core.Settings;
+using Image2Gdram.Core.Video;
 using image2gdram_converter.Services;
 
 namespace image2gdram_converter.ViewModels;
@@ -40,7 +41,8 @@ public sealed partial class MainViewModel : ObservableObject
         ISettingsAutosave autosave,
         IImageDecoder decoder,
         IGlyphOutlineProvider outlines,
-        string? startupNote = null)
+        string? startupNote = null,
+        IVideoDecoder? videoDecoder = null)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(loaded);
@@ -69,7 +71,8 @@ public sealed partial class MainViewModel : ObservableObject
             decoder,
             PresetCatalog.Shared,
             _settings.UserPresets,
-            _settings.Image.Parameters);
+            _settings.Image.Parameters,
+            videoDecoder);
         Image.RememberNameSource(_settings.Image.SourcePath);
         Image.SetFolders(_folders.OpenImage, _folders.SaveOutput);
         Image.ParametersChanged = OnParametersChanged;
