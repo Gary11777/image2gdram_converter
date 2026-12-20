@@ -3,6 +3,7 @@ using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Fonts.Import;
 using Image2Gdram.Core.Imaging;
 using Image2Gdram.Core.Packing;
+using Image2Gdram.Core.Video;
 using image2gdram_converter;
 using image2gdram_converter.Services;
 
@@ -61,6 +62,22 @@ internal sealed class FakeDialogs : IDialogService
     {
         ImportAsks++;
         return ImportAnswer;
+    }
+
+    public VideoFrame? PickFrameAnswer { get; set; }
+
+    public int PickFrameCalls { get; private set; }
+
+    public TimeSpan? LastPickStart { get; private set; }
+
+    public IVideoFrameSource? LastPickSource { get; private set; }
+
+    public VideoFrame? PickVideoFrame(IVideoFrameSource source, TimeSpan start)
+    {
+        PickFrameCalls++;
+        LastPickSource = source;
+        LastPickStart = start;
+        return PickFrameAnswer;
     }
 }
 

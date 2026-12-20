@@ -28,6 +28,9 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
     private readonly IImageDecoder _decoder;
     private readonly IVideoDecoder? _videoDecoder;
     private IVideoFrameSource? _videoSource;
+
+    /// <summary>Метка времени текущего кадра видео; старт диалога выбора и подпись под именем файла.</summary>
+    private TimeSpan? _videoFrameTimestamp;
     private readonly PresetCatalog _catalog;
     private readonly UserPresetStore _users;
     private readonly PackerRegistry _packers = PackerRegistry.CreateDefault();
@@ -233,6 +236,11 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
     public bool HasImage => _image is not null;
 
     public bool IsAnimated => _image?.IsAnimated == true;
+
+    /// <summary>Источник вкладки — видео; видны кнопка «Кадр видео...» и время кадра (N-84).</summary>
+    public bool IsVideo => _videoSource is not null;
+
+    public string VideoTimeText => _videoFrameTimestamp is { } timestamp ? VideoTime.Format(timestamp) : string.Empty;
 
     public string SourceName => string.IsNullOrWhiteSpace(_sourcePath) ? string.Empty : Path.GetFileName(_sourcePath);
 
@@ -907,15 +915,84 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
         DisposeVideoSource();
         _videoSource = source;
+        _videoFrameTimestamp = frame.Timestamp;
         LoadDecoded(new DecodedImage(ImageFileFormat.Video, new[] { frame.Image }), path, resetFrame: true, userAction: true);
+        NotifyVideoState();
         _openFolder = Path.GetDirectoryName(path);
         FileUsed?.Invoke(path, SessionFolder.OpenImage);
+
+        // N-84: сразу после открытия — модальный выбор кадра; кадр 0 уже загружен и служит
+        // значением по умолчанию, отмена диалога оставляет его на вкладке.
+        VideoFrame? picked = _dialogs.PickVideoFrame(source, frame.Timestamp);
+        if (picked is not null)
+        {
+            ReplaceVideoFrame(picked);
+        }
+    }
+
+    private bool CanPickVideoFrame() => _videoSource is not null && !_busy;
+
+    [RelayCommand(CanExecute = nameof(CanPickVideoFrame))]
+    private void PickVideoFrame()
+    {
+        if (_videoSource is null)
+        {
+            return;
+        }
+
+        VideoFrame? picked = _dialogs.PickVideoFrame(_videoSource, _videoFrameTimestamp ?? TimeSpan.Zero);
+        if (picked is not null)
+        {
+            ReplaceVideoFrame(picked);
+        }
+    }
+
+    /// <summary>
+    /// Замена кадра видео выбранным в диалоге (N-84): прямоугольник фрагмента (N-80) и параметры
+    /// сохраняются, ручные правки сбрасываются через существующий запрос (N-54); при отказе
+    /// ничего не меняется. В отличие от LoadDecoded(userAction: true) прямоугольник не сбрасывается.
+    /// </summary>
+    public void ReplaceVideoFrame(VideoFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (_videoSource is null)
+        {
+            return;
+        }
+
+        if (HasEdits && !ConfirmStep())
+        {
+            return;
+        }
+
+        _image = new DecodedImage(ImageFileFormat.Video, new[] { frame.Image });
+        _videoFrameTimestamp = frame.Timestamp;
+        _selectedFrame = 1;
+        RebuildFrames();
+        NotifyVideoState();
+        NotifyCrop();
+        UpdateAutomaticName();
+        ParametersChanged?.Invoke();
+        CommandsChanged?.Invoke();
+        Schedule();
+    }
+
+    private void NotifyVideoState()
+    {
+        OnPropertyChanged(nameof(IsVideo));
+        OnPropertyChanged(nameof(VideoTimeText));
+        PickVideoFrameCommand.NotifyCanExecuteChanged();
     }
 
     private void DisposeVideoSource()
     {
         _videoSource?.Dispose();
         _videoSource = null;
+        if (_videoFrameTimestamp is not null)
+        {
+            _videoFrameTimestamp = null;
+            NotifyVideoState();
+        }
     }
 
     private void ChoosePreset(Preset? preset)
@@ -1308,6 +1385,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         CopyCommand.NotifyCanExecuteChanged();
         SaveOutputCommand.NotifyCanExecuteChanged();
         OpenImageCommand.NotifyCanExecuteChanged();
+        PickVideoFrameCommand.NotifyCanExecuteChanged();
         DecreaseThresholdCommand.NotifyCanExecuteChanged();
         IncreaseThresholdCommand.NotifyCanExecuteChanged();
         DecreaseScaleCommand.NotifyCanExecuteChanged();

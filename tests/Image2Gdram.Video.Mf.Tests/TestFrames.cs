@@ -14,7 +14,10 @@ internal static class TestFrames
     internal const int BlocksY = 10;
     internal const int CornerSize = 16;
 
-    internal static void Draw(byte[] bgra, int frameNumber)
+    internal static void Draw(byte[] bgra, int frameNumber) =>
+        Draw(bgra, frameNumber, VideoGenerator.Width, VideoGenerator.Height);
+
+    internal static void Draw(byte[] bgra, int frameNumber, int width, int height)
     {
         for (int i = 0; i < bgra.Length; i += 4)
         {
@@ -27,13 +30,13 @@ internal static class TestFrames
         for (int bit = 0; bit < 8; bit++)
         {
             byte v = (frameNumber & (1 << bit)) != 0 ? (byte)240 : (byte)60;
-            FillRect(bgra, BlocksX + bit * (BlockSize + BlockGap), BlocksY, BlockSize, BlockSize, v, v, v);
+            FillRect(bgra, BlocksX + (bit * (BlockSize + BlockGap)), BlocksY, BlockSize, BlockSize, v, v, v, width);
         }
 
-        FillRect(bgra, 0, 0, CornerSize, CornerSize, 255, 0, 0); // левый верх — красный
-        FillRect(bgra, VideoGenerator.Width - CornerSize, 0, CornerSize, CornerSize, 0, 255, 0); // правый верх — зелёный
-        FillRect(bgra, 0, VideoGenerator.Height - CornerSize, CornerSize, CornerSize, 0, 0, 255); // левый низ — синий
-        FillRect(bgra, VideoGenerator.Width - CornerSize, VideoGenerator.Height - CornerSize, CornerSize, CornerSize, 255, 255, 255); // правый низ — белый
+        FillRect(bgra, 0, 0, CornerSize, CornerSize, 255, 0, 0, width); // левый верх — красный
+        FillRect(bgra, width - CornerSize, 0, CornerSize, CornerSize, 0, 255, 0, width); // правый верх — зелёный
+        FillRect(bgra, 0, height - CornerSize, CornerSize, CornerSize, 0, 0, 255, width); // левый низ — синий
+        FillRect(bgra, width - CornerSize, height - CornerSize, CornerSize, CornerSize, 255, 255, 255, width); // правый низ — белый
     }
 
     internal static int ReadNumber(RgbaImage image)
@@ -41,8 +44,8 @@ internal static class TestFrames
         int number = 0;
         for (int bit = 0; bit < 8; bit++)
         {
-            int x = BlocksX + bit * (BlockSize + BlockGap) + BlockSize / 2;
-            int y = BlocksY + BlockSize / 2;
+            int x = BlocksX + (bit * (BlockSize + BlockGap)) + (BlockSize / 2);
+            int y = BlocksY + (BlockSize / 2);
             image.GetPixel(x, y, out byte r, out byte g, out byte b, out _);
             if ((r + g + b) / 3 > 150)
             {
@@ -53,22 +56,25 @@ internal static class TestFrames
         return number;
     }
 
-    internal static bool CornersOk(RgbaImage image)
+    internal static bool CornersOk(RgbaImage image) =>
+        CornersOk(image, VideoGenerator.Width, VideoGenerator.Height);
+
+    internal static bool CornersOk(RgbaImage image, int width, int height)
     {
         int cx = CornerSize / 2;
         return IsRed(image, cx, cx)
-            && IsGreen(image, VideoGenerator.Width - cx, cx)
-            && IsBlue(image, cx, VideoGenerator.Height - cx)
-            && IsWhite(image, VideoGenerator.Width - cx, VideoGenerator.Height - cx);
+            && IsGreen(image, width - cx, cx)
+            && IsBlue(image, cx, height - cx)
+            && IsWhite(image, width - cx, height - cx);
     }
 
-    private static void FillRect(byte[] bgra, int x, int y, int w, int h, byte r, byte g, byte b)
+    private static void FillRect(byte[] bgra, int x, int y, int w, int h, byte r, byte g, byte b, int stride)
     {
         for (int yy = y; yy < y + h; yy++)
         {
             for (int xx = x; xx < x + w; xx++)
             {
-                int i = (yy * VideoGenerator.Width + xx) * 4;
+                int i = ((yy * stride) + xx) * 4;
                 bgra[i] = b; // память RGB32 — порядок BGRA
                 bgra[i + 1] = g;
                 bgra[i + 2] = r;

@@ -7,9 +7,10 @@ using Image2Gdram.Core.Text;
 namespace Image2Gdram.UiProbe;
 
 /// <summary>
-/// Проверка интерфейса этапа 8: замеры п. 5.1 ТЗ на настоящем окне (<c>perf</c>) и отрисовка окна
-/// минимального размера при масштабе Windows 100–200 % с поиском обрезанных элементов (<c>dpi</c>).
-/// Запуск: <c>dotnet run -c Release --project tools/UiProbe -- [all|perf|dpi] [папка отчёта]</c>.
+/// Проверка интерфейса этапа 8: замеры п. 5.1 ТЗ на настоящем окне (<c>perf</c>), отрисовка окна
+/// минимального размера при масштабе Windows 100–200 % с поиском обрезанных элементов (<c>dpi</c>)
+/// и замеры декодирования кадров видео (<c>perf-video</c>, этап V2).
+/// Запуск: <c>dotnet run -c Release --project tools/UiProbe -- [all|perf|dpi|perf-video] [папка отчёта]</c>.
 /// </summary>
 public static class Program
 {
@@ -18,9 +19,9 @@ public static class Program
     {
         string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "all";
         string output = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(RepoRoot(), "artifacts", "ui-probe");
-        if (mode is not ("all" or "perf" or "dpi"))
+        if (mode is not ("all" or "perf" or "dpi" or "perf-video"))
         {
-            Console.Error.WriteLine("Usage: UiProbe [all|perf|dpi] [output folder]");
+            Console.Error.WriteLine("Usage: UiProbe [all|perf|dpi|perf-video] [output folder]");
             return 64;
         }
 
@@ -44,6 +45,11 @@ public static class Program
                 if (mode is "all" or "perf")
                 {
                     ok &= await PerfProbe.RunAsync(report, RepoRoot());
+                }
+
+                if (mode is "all" or "perf-video")
+                {
+                    ok &= await VideoPerfProbe.RunAsync(report, RepoRoot());
                 }
 
                 if (mode is "all" or "dpi")

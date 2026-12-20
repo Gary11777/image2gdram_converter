@@ -25,6 +25,18 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
     private IMFSourceReader? _reader;
     private bool _disposed;
 
+    /// <summary>Последний возвращённый кадр; для быстрого пути N-85 и повторных запросов той же позиции.</summary>
+    private VideoFrame? _lastReturned;
+
+    /// <summary>Кадр, прочитанный вперёд, но не возвращённый (overshoot); его первым отдаст ReadNextFrame.</summary>
+    private VideoFrame? _pending;
+
+    /// <summary>Число переходов (SetCurrentPosition) — для тестов быстрого пути N-85.</summary>
+    internal int SeekCount { get; private set; }
+
+    /// <summary>Число декодированных кадров — для тестов (N-85).</summary>
+    internal int DecodedCount { get; private set; }
+
     internal MfVideoFrameSource(IMFSourceReader reader, string path)
     {
         _reader = reader;
@@ -178,9 +190,44 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
             try
             {
                 long target = position.Ticks;
+                VideoFrame? last = _lastReturned;
+                if (last is not null)
+                {
+                    long lastTicks = last.Timestamp.Ticks;
+                    if (target == lastTicks)
+                    {
+                        return last; // тот же кадр: декодирование не нужно
+                    }
+
+                    if (target > lastTicks && target - lastTicks < SeekBackoffTicks)
+                    {
+                        // N-85: цель впереди последнего кадра меньше чем на 2 с — дочитывание без перехода.
+                        VideoFrame best = last;
+                        while (true)
+                        {
+                            VideoFrame? next = NextFrameInternal(reader, cancellationToken);
+                            if (next is null)
+                            {
+                                return Remember(best); // поток закончился
+                            }
+
+                            if (next.Timestamp.Ticks <= target)
+                            {
+                                best = next;
+                            }
+                            else
+                            {
+                                _pending = next; // прочитан вперёд, но не возвращён
+                                return Remember(best);
+                            }
+                        }
+                    }
+                }
+
+                // Переход к ключевому кадру (прежний путь): позиция за концом ролика клампится
+                // к последнему тику длительности (N-92), иначе SetCurrentPosition бросает MF_E_INVALID_POSITION.
+                _pending = null;
                 long durationTicks = _info.Duration.Ticks;
-                // Позиция за концом ролика клампится к последнему тику длительности (N-92):
-                // SetCurrentPosition за границей duration бросает MF_E_INVALID_POSITION.
                 long seek = durationTicks > 0 ? Math.Min(target, durationTicks - 1) : target;
                 while (true)
                 {
@@ -204,52 +251,39 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
                     VideoFrame? first = null;
                     while (true)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        reader.ReadSample(MfConstants.FirstVideoStream, 0, out _, out uint flags, out long timestamp, out IMFSample? sample);
-                        if ((flags & MfConstants.ReaderFlagError) != 0)
+                        VideoFrame? frame = NextFrameInternal(reader, cancellationToken);
+                        if (frame is null)
                         {
-                            ComRelease.Release(ref sample);
-                            throw new VideoLoadException(VideoLoadError.Corrupted, "ReadSample returned an error flag.", _path);
-                        }
-
-                        if ((flags & MfConstants.ReaderFlagEndOfStream) != 0)
-                        {
-                            ComRelease.Release(ref sample);
                             if (best is not null)
                             {
-                                return best;
+                                return Remember(best);
                             }
 
                             if (first is not null)
                             {
-                                return first; // все кадры позже target — клампинг к первому кадру
+                                return Remember(first); // все кадры позже target — клампинг к первому кадру
                             }
 
                             throw new VideoLoadException(VideoLoadError.Corrupted, "Stream has no frames.", _path);
                         }
 
-                        if (sample is null)
-                        {
-                            continue;
-                        }
-
-                        VideoFrame frame = ConvertAndRelease(sample, timestamp);
                         if (first is null)
                         {
                             first = frame;
                         }
 
-                        if (timestamp <= target)
+                        if (frame.Timestamp.Ticks <= target)
                         {
                             best = frame; // читаем вперёд: последняя метка ≤ target — наибольшая (N-92)
                         }
                         else if (best is not null)
                         {
-                            return best;
+                            _pending = frame; // прочитан вперёд, но не возвращён (N-85)
+                            return Remember(best);
                         }
                         else if (seek == 0)
                         {
-                            return first!; // target раньше первого кадра — клампинг к началу
+                            return Remember(first); // target раньше первого кадра — клампинг к началу
                         }
                         else
                         {
@@ -269,6 +303,136 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
         {
             _gate.Release();
         }
+    }
+
+    public VideoFrame? ReadNextFrame(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        IMFSourceReader reader = _reader ?? throw new ObjectDisposedException(nameof(MfVideoFrameSource));
+        _gate.Wait(cancellationToken);
+        try
+        {
+            try
+            {
+                VideoFrame? frame = NextFrameInternal(reader, cancellationToken);
+                return frame is null ? null : Remember(frame);
+            }
+            catch (COMException ex)
+            {
+                throw new VideoLoadException(VideoLoadError.Corrupted, $"Media Foundation error 0x{ex.HResult:X8}.", _path, null, ex);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public VideoFrame ReadKeyFrameNear(TimeSpan position, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (position < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(position), position, "Position must not be negative.");
+        }
+
+        IMFSourceReader reader = _reader ?? throw new ObjectDisposedException(nameof(MfVideoFrameSource));
+        _gate.Wait(cancellationToken);
+        try
+        {
+            try
+            {
+                _pending = null; // переход отменяет дочитанный вперёд кадр
+                long target = position.Ticks;
+                long durationTicks = _info.Duration.Ticks;
+                long seek = durationTicks > 0 ? Math.Min(target, durationTicks - 1) : target;
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        SeekTo(reader, seek);
+                    }
+                    catch (COMException ex)
+                    {
+                        if (seek == 0)
+                        {
+                            throw new VideoLoadException(VideoLoadError.Corrupted, $"Seek failed (HRESULT 0x{ex.HResult:X8}).", _path, null, ex);
+                        }
+
+                        seek = 0;
+                        SeekTo(reader, seek);
+                    }
+
+                    // Ровно один декод (N-85); поток, закончившийся сразу после перехода,
+                    // лечится отступом назад, как в ReadFrameAt.
+                    VideoFrame? frame = NextFrameInternal(reader, cancellationToken);
+                    if (frame is not null)
+                    {
+                        return Remember(frame);
+                    }
+
+                    if (seek == 0)
+                    {
+                        throw new VideoLoadException(VideoLoadError.Corrupted, "Stream has no frames.", _path);
+                    }
+
+                    seek = Math.Max(0, seek - SeekBackoffTicks);
+                }
+            }
+            catch (COMException ex)
+            {
+                throw new VideoLoadException(VideoLoadError.Corrupted, $"Media Foundation error 0x{ex.HResult:X8}.", _path, null, ex);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Один кадр вперёд без перехода: сначала отдаёт отложенный кадр (_pending),
+    /// иначе читает очередной сэмпл. <c>null</c> — конец потока.
+    /// </summary>
+    private VideoFrame? NextFrameInternal(IMFSourceReader reader, CancellationToken cancellationToken)
+    {
+        if (_pending is not null)
+        {
+            VideoFrame pending = _pending;
+            _pending = null;
+            return pending;
+        }
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            reader.ReadSample(MfConstants.FirstVideoStream, 0, out _, out uint flags, out long timestamp, out IMFSample? sample);
+            if ((flags & MfConstants.ReaderFlagError) != 0)
+            {
+                ComRelease.Release(ref sample);
+                throw new VideoLoadException(VideoLoadError.Corrupted, "ReadSample returned an error flag.", _path);
+            }
+
+            if ((flags & MfConstants.ReaderFlagEndOfStream) != 0)
+            {
+                ComRelease.Release(ref sample);
+                return null;
+            }
+
+            if (sample is null)
+            {
+                continue;
+            }
+
+            return ConvertAndRelease(sample, timestamp);
+        }
+    }
+
+    private VideoFrame Remember(VideoFrame frame)
+    {
+        _lastReturned = frame;
+        return frame;
     }
 
     public void Dispose()
@@ -293,6 +457,7 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
 
     private VideoFrame ConvertAndRelease(IMFSample sample, long timestamp)
     {
+        DecodedCount++;
         IMFMediaBuffer? buffer = null;
         IMF2DBuffer? buffer2D = null;
         try
@@ -363,8 +528,9 @@ internal sealed class MfVideoFrameSource : IVideoFrameSource
         }
     }
 
-    private static void SeekTo(IMFSourceReader reader, long ticks)
+    private void SeekTo(IMFSourceReader reader, long ticks)
     {
+        SeekCount++;
         Guid format = Guid.Empty; // GUID_NULL — позиции в 100 нс
         PropVariant position = new() { Vt = MfConstants.VtI8, Int64Value = ticks };
         reader.SetCurrentPosition(ref format, ref position);

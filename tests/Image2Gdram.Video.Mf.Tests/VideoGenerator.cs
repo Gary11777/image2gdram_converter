@@ -5,8 +5,11 @@ using Image2Gdram.Video.Mf.Tests.Interop;
 namespace Image2Gdram.Video.Mf.Tests;
 
 /// <summary>
-/// Генерация тестового H.264 MP4 через Sink Writer (N-91): 320×240, 30 fps, 90 кадров.
+/// Генерация тестового H.264 MP4 через Sink Writer (N-91). По умолчанию 320×240, 30 fps, 90 кадров;
+/// параметры позволяют строить ролики других размеров и длительности (для perf-video в UiProbe).
 /// Возвращает null, если ролик не удалось сгенерировать (нет кодировщика) — тесты тогда пропускаются.
+/// GOP кодировщика не настраивается: CleanPoint на входных сэмплах игнорируется, а ICodecAPI
+/// без заголовков SDK не сверить (N-97); дефолтный GOP — 3 с.
 /// </summary>
 internal static class VideoGenerator
 {
@@ -16,7 +19,10 @@ internal static class VideoGenerator
     internal const int FrameCount = 90; // 3 с
     internal const long FrameDurationTicks = 10_000_000L / Fps;
 
-    internal static string? TryCreateH264(string path)
+    internal static string? TryCreateH264(string path) =>
+        TryCreateH264(path, Width, Height, Fps, FrameCount);
+
+    internal static string? TryCreateH264(string path, int width, int height, int fps, int frameCount, uint bitrate = 4_000_000u)
     {
         MediaFoundationRuntime.EnsureStarted();
         IMFSinkWriter? writer = null;
@@ -38,11 +44,11 @@ internal static class VideoGenerator
 
             SetGuid(outputType, MfGuids.MF_MT_MAJOR_TYPE, MfGuids.MFMediaType_Video);
             SetGuid(outputType, MfGuids.MF_MT_SUBTYPE, MfGuids.MFVideoFormat_H264);
-            SetUInt64(outputType, MfGuids.MF_MT_FRAME_SIZE, PackPair(Width, Height));
-            SetUInt64(outputType, MfGuids.MF_MT_FRAME_RATE, PackPair(Fps, 1));
+            SetUInt64(outputType, MfGuids.MF_MT_FRAME_SIZE, PackPair(width, height));
+            SetUInt64(outputType, MfGuids.MF_MT_FRAME_RATE, PackPair(fps, 1));
             SetUInt64(outputType, MfGuids.MF_MT_PIXEL_ASPECT_RATIO, PackPair(1, 1));
             SetUInt32(outputType, MfGuids.MF_MT_INTERLACE_MODE, MfConstants.VideoInterlaceProgressive);
-            SetUInt32(outputType, MfGuids.MF_MT_AVG_BITRATE, 4_000_000u);
+            SetUInt32(outputType, MfGuids.MF_MT_AVG_BITRATE, bitrate);
 
             uint streamIndex;
             try
@@ -62,11 +68,11 @@ internal static class VideoGenerator
 
             SetGuid(inputType, MfGuids.MF_MT_MAJOR_TYPE, MfGuids.MFMediaType_Video);
             SetGuid(inputType, MfGuids.MF_MT_SUBTYPE, MfGuids.MFVideoFormat_RGB32);
-            SetUInt64(inputType, MfGuids.MF_MT_FRAME_SIZE, PackPair(Width, Height));
-            SetUInt64(inputType, MfGuids.MF_MT_FRAME_RATE, PackPair(Fps, 1));
+            SetUInt64(inputType, MfGuids.MF_MT_FRAME_SIZE, PackPair(width, height));
+            SetUInt64(inputType, MfGuids.MF_MT_FRAME_RATE, PackPair(fps, 1));
             SetUInt64(inputType, MfGuids.MF_MT_PIXEL_ASPECT_RATIO, PackPair(1, 1));
             SetUInt32(inputType, MfGuids.MF_MT_INTERLACE_MODE, MfConstants.VideoInterlaceProgressive);
-            SetUInt32(inputType, MfGuids.MF_MT_DEFAULT_STRIDE, (uint)(Width * 4));
+            SetUInt32(inputType, MfGuids.MF_MT_DEFAULT_STRIDE, (uint)(width * 4));
             try
             {
                 writer.SetInputMediaType(streamIndex, inputType, null);
@@ -77,11 +83,12 @@ internal static class VideoGenerator
             }
 
             writer.BeginWriting();
-            byte[] frame = new byte[Width * Height * 4];
-            for (int k = 0; k < FrameCount; k++)
+            byte[] frame = new byte[width * height * 4];
+            long duration = 10_000_000L / fps;
+            for (int k = 0; k < frameCount; k++)
             {
-                TestFrames.Draw(frame, k);
-                WriteFrame(writer, streamIndex, frame, k);
+                TestFrames.Draw(frame, k, width, height);
+                WriteFrame(writer, streamIndex, frame, k * duration, duration);
             }
 
             writer.Finalize_();
@@ -103,7 +110,7 @@ internal static class VideoGenerator
 
     private static ulong PackPair(int high, int low) => ((ulong)(uint)high << 32) | (uint)low;
 
-    private static void WriteFrame(IMFSinkWriter writer, uint streamIndex, byte[] frame, int k)
+    private static void WriteFrame(IMFSinkWriter writer, uint streamIndex, byte[] frame, long timestampTicks, long durationTicks)
     {
         IMFSample? sample = null;
         IMFMediaBuffer? buffer = null;
@@ -134,8 +141,8 @@ internal static class VideoGenerator
             }
 
             sample.AddBuffer(buffer);
-            sample.SetSampleTime(FrameTimeTicks(k));
-            sample.SetSampleDuration(FrameDurationTicks);
+            sample.SetSampleTime(timestampTicks);
+            sample.SetSampleDuration(durationTicks);
             writer.WriteSample(streamIndex, sample);
         }
         finally

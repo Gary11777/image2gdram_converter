@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Fonts.Import;
 using Image2Gdram.Core.Packing;
+using Image2Gdram.Core.Video;
 using image2gdram_converter.Services;
 
 namespace Image2Gdram.App.Tests;
@@ -169,5 +170,7 @@ public class UnhandledExceptionReporterTests
         public string? AskText(string message, string initial) => null;
 
         public ImportPick? AskImport(IReadOnlyList<ImportedArray> arrays, FontCellSize cell, PackingOptions packing) => null;
+
+        public VideoFrame? PickVideoFrame(IVideoFrameSource source, TimeSpan start) => null;
     }
 }

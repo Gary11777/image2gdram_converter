@@ -71,6 +71,7 @@
     <sys:String x:Key="Button.FitCrop">Вписать</sys:String>
     <sys:String x:Key="Button.Undo">Отменить</sys:String>
     <sys:String x:Key="Button.Redo">Повторить</sys:String>
+    <sys:String x:Key="Button.VideoFrame">Кадр видео...</sys:String>
 
     <sys:String x:Key="Opt.Background.White">Белый</sys:String>
     <sys:String x:Key="Opt.Background.Black">Чёрный</sys:String>
@@ -154,6 +155,16 @@
     <sys:String x:Key="Error.Video.IoError">Не удалось прочитать файл видео: {0}</sys:String>
     <sys:String x:Key="Error.Video.TooLarge">Кадр видео {0}x{1} больше допустимого {2}x{2}.</sys:String>
     <sys:String x:Key="Error.Video.MediaFoundationUnavailable">Компонент Media Foundation недоступен в этой версии Windows.</sys:String>
+    <sys:String x:Key="Dialog.VideoFrame.Title">Выбор кадра видео</sys:String>
+    <sys:String x:Key="Button.TakeFrame">Взять кадр</sys:String>
+    <sys:String x:Key="Button.PrevFrame">Кадр назад</sys:String>
+    <sys:String x:Key="Button.NextFrame">Кадр вперёд</sys:String>
+    <sys:String x:Key="Button.Back1s">-1 с</sys:String>
+    <sys:String x:Key="Button.Forward1s">+1 с</sys:String>
+    <sys:String x:Key="Label.VideoPosition">Позиция</sys:String>
+    <sys:String x:Key="Video.PositionLabel">{0} / {1}</sys:String>
+    <sys:String x:Key="Video.PositionInvalid">Введите время в формате 00:00.000, не больше длительности ролика.</sys:String>
+    <sys:String x:Key="Video.Busy">Декодирование кадра...</sys:String>
     <sys:String x:Key="Error.Language.NotFound">Словарь интерфейса Languages\{0}.xaml не найден, используется русский язык.</sys:String>
     <sys:String x:Key="Error.Language.InvalidName">Недопустимое имя языка в settings.json: {0}. Используется русский язык.</sys:String>
     <sys:String x:Key="Error.Language.Broken">Словарь интерфейса Languages\{0}.xaml повреждён, используется русский язык.</sys:String>

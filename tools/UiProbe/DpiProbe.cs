@@ -7,7 +7,11 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Image2Gdram.Core.Fonts;
+using Image2Gdram.Core.Imaging;
 using Image2Gdram.Core.Output;
+using Image2Gdram.Core.Video;
+using image2gdram_converter.ViewModels;
+using image2gdram_converter.Views;
 
 namespace Image2Gdram.UiProbe;
 
@@ -101,6 +105,8 @@ internal static class DpiProbe
         session.Model.Font.SourceKind = FontSourceKind.TrueType;
         session.Model.Font.RenderMode = GlyphRenderMode.Antialiased;
 
+        ok &= await DialogScales(report, output, session, details);
+
         content.ClearValue(FrameworkElement.DataContextProperty);
         session.Window.Content = content;
         session.Window.Width = 1024;
@@ -155,6 +161,89 @@ internal static class DpiProbe
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using FileStream stream = File.Create(path);
         encoder.Save(stream);
+    }
+
+    /// <summary>Диалог выбора кадра при 100–200 % (этап V2): разметка, отрисовка и поиск обрезанных элементов.</summary>
+    private static async Task<bool> DialogScales(StringBuilder report, string output, Session session, StringBuilder details)
+    {
+        var vm = new VideoFramePickerViewModel(new ProbeVideoSource(), TimeSpan.Zero, session.Text);
+        var window = new VideoFramePickerWindow(vm);
+        await vm.Idle; // начальный кадр поддельного источника
+        var content = (FrameworkElement)window.Content;
+        window.Content = null;
+        content.DataContext = vm;
+
+        bool ok = true;
+        report.AppendLine();
+        report.AppendLine("Диалог выбора кадра видео (этап V2):");
+        report.AppendLine();
+        report.AppendLine("| Элемент | Масштаб | Пикселей | Обрезанных элементов | Файл |");
+        report.AppendLine("|---|---:|---|---:|---|");
+        foreach (double scale in Scales)
+        {
+            VisualTreeHelper.SetRootDpi(content, new DpiScale(scale, scale));
+            content.Measure(new Size(1200, 900));
+            Size desired = content.DesiredSize;
+            content.Arrange(new Rect(desired));
+            content.UpdateLayout();
+            await Program.Idle(DispatcherPriority.ApplicationIdle);
+            content.UpdateLayout();
+
+            int width = (int)Math.Ceiling(desired.Width * scale);
+            int height = (int)Math.Ceiling(desired.Height * scale);
+            var bitmap = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(new Background(desired));
+            bitmap.Render(content);
+            string file = FormattableString.Invariant($"dialog_{scale * 100:F0}.png");
+            Save(bitmap, Path.Combine(output, file));
+
+            List<string> clipped = Clipped(content);
+            ok &= clipped.Count == 0;
+            report.AppendLine(CultureInfo.InvariantCulture, $"| диалог кадра | {scale * 100:F0} % | {width}x{height} | {clipped.Count} | {file} |");
+            foreach (string item in clipped)
+            {
+                details.AppendLine(CultureInfo.InvariantCulture, $"- диалог кадра, {scale * 100:F0} %: {item}");
+            }
+        }
+
+        vm.Shutdown();
+        return ok;
+    }
+
+    /// <summary>Поддельный источник кадров для диалога: градиент 320×240, номер кадра — в синем канале.</summary>
+    private sealed class ProbeVideoSource : IVideoFrameSource
+    {
+        public VideoInfo Info { get; } = new("avc1", 320, 240, 0, TimeSpan.FromSeconds(30), 30.0);
+
+        public VideoFrame ReadFrameAt(TimeSpan position, CancellationToken cancellationToken = default)
+        {
+            int k = (int)(position.TotalSeconds * 30);
+            return new VideoFrame(Frame(k), position, TimeSpan.FromMilliseconds(33));
+        }
+
+        public VideoFrame ReadKeyFrameNear(TimeSpan position, CancellationToken cancellationToken = default) =>
+            ReadFrameAt(position, cancellationToken);
+
+        public VideoFrame? ReadNextFrame(CancellationToken cancellationToken = default) =>
+            ReadFrameAt(TimeSpan.Zero, cancellationToken);
+
+        public void Dispose()
+        {
+        }
+
+        private static RgbaImage Frame(int k)
+        {
+            var image = new RgbaImage(320, 240);
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    image.SetPixel(x, y, (byte)(x * 255 / image.Width), (byte)(y * 255 / image.Height), (byte)(k * 8 % 256), 255);
+                }
+            }
+
+            return image;
+        }
     }
 
     /// <summary>Клиентская область настоящего окна размером 1024×680 при текущем масштабе системы.</summary>

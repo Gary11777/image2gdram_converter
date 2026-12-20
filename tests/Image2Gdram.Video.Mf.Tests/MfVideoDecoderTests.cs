@@ -4,6 +4,7 @@ using Xunit.Abstractions;
 
 namespace Image2Gdram.Video.Mf.Tests;
 
+[Collection("Video")]
 public class MfVideoDecoderTests
 {
     private readonly ITestOutputHelper _output;

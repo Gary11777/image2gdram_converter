@@ -24,6 +24,11 @@
                 <TextBlock Style="{StaticResource Section}" Margin="0,0,0,4" Text="{DynamicResource Section.Source}"/>
                 <Button Content="{DynamicResource Button.OpenImage}" Command="{Binding OpenImageCommand}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
                 <TextBlock Text="{Binding SourceName}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <TextBlock Text="{Binding VideoTimeText}" Margin="0,0,0,6"
+                           Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
+                <Button Content="{DynamicResource Button.VideoFrame}" Command="{Binding PickVideoFrameCommand}"
+                        HorizontalAlignment="Left" Margin="0,0,0,6"
+                        Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
                 <Grid Margin="0,2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="140"/>

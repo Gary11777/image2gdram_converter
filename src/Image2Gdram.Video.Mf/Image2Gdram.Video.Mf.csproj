@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Image2Gdram.Core\Image2Gdram.Core.csproj" />
     <InternalsVisibleTo Include="Image2Gdram.Video.Mf.Tests" />
+    <InternalsVisibleTo Include="UiProbe" />
   </ItemGroup>
 
 </Project>

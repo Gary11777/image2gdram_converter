@@ -14,6 +14,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\image2gdram_converter\image2gdram_converter.csproj" />
+    <ProjectReference Include="..\..\src\Image2Gdram.Video.Mf\Image2Gdram.Video.Mf.csproj" />
+  </ItemGroup>
+
+  <!-- Генератор тестовых роликов общий с тестами Video.Mf (N-91): исходники подключаются,
+       чтобы UiProbe мог строить ролики 1080p/4K для сценария perf-video. -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\Image2Gdram.Video.Mf.Tests\VideoGenerator.cs" Link="VideoSupport\VideoGenerator.cs" />
+    <Compile Include="..\..\tests\Image2Gdram.Video.Mf.Tests\TestFrames.cs" Link="VideoSupport\TestFrames.cs" />
+    <Compile Include="..\..\tests\Image2Gdram.Video.Mf.Tests\Interop\IMFSinkWriter.cs" Link="VideoSupport\IMFSinkWriter.cs" />
+    <Compile Include="..\..\tests\Image2Gdram.Video.Mf.Tests\Interop\MfSinkNativeMethods.cs" Link="VideoSupport\MfSinkNativeMethods.cs" />
   </ItemGroup>
 
 </Project>
