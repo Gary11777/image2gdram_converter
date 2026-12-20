@@ -46,7 +46,9 @@ public static class UserText
                 ImageLimits.MaxSide),
             VideoLoadError.Unsupported => text.Get("Error.Video.Unsupported"),
             VideoLoadError.NoVideoStream => text.Get("Error.Video.NoVideoStream"),
-            VideoLoadError.CodecMissing => text.Format("Error.Video.CodecMissing", error.FourCC ?? "?"),
+            VideoLoadError.CodecMissing => error.FourCC is null
+                ? text.Get("Error.Video.CodecMissingUnknown")
+                : text.Format("Error.Video.CodecMissing", error.FourCC),
             VideoLoadError.Corrupted => text.Get("Error.Video.Corrupted"),
             VideoLoadError.MediaFoundationUnavailable => text.Get("Error.Video.MediaFoundationUnavailable"),
             _ => text.Format("Error.Video.IoError", error.InnerException?.Message ?? error.Message),

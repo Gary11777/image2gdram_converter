@@ -151,6 +151,7 @@
     <sys:String x:Key="Error.Video.Unsupported">Файл не является поддерживаемым видео (MP4, MOV, M4V, 3GP).</sys:String>
     <sys:String x:Key="Error.Video.NoVideoStream">В файле нет видеопотока.</sys:String>
     <sys:String x:Key="Error.Video.CodecMissing">Нет декодера для кодека {0}. Для HEVC установите «Расширения для видео HEVC» из Microsoft Store или снимайте в режиме «Наиболее совместимый».</sys:String>
+    <sys:String x:Key="Error.Video.CodecMissingUnknown">Нет декодера для видео в этом файле. Для HEVC установите «Расширения для видео HEVC» из Microsoft Store или снимайте в режиме «Наиболее совместимый».</sys:String>
     <sys:String x:Key="Error.Video.Corrupted">Файл видео повреждён или обрезан.</sys:String>
     <sys:String x:Key="Error.Video.IoError">Не удалось прочитать файл видео: {0}</sys:String>
     <sys:String x:Key="Error.Video.TooLarge">Кадр видео {0}x{1} больше допустимого {2}x{2}.</sys:String>
