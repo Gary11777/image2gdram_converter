@@ -261,6 +261,13 @@ internal sealed class ProjectImageDto
 
     public StoredPathDto? Source { get; set; }
 
+    /// <summary>
+    /// Позиция кадра видео в квантах 100 нс; пишется только для видеоисточника,
+    /// в остальных файлах поле отсутствует (решение N-87).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? SourcePositionTicks { get; set; }
+
     public List<FrameEditsDto>? Edits { get; set; }
 }
 

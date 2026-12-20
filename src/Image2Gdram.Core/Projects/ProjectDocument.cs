@@ -26,15 +26,21 @@ public sealed class ProjectDocument
         new(ImageProjectTab.CreateDefault(), FontProjectTab.CreateDefault());
 }
 
-/// <summary>Вкладка картинок в проекте: параметры, путь к исходнику и ручные правки по кадрам.</summary>
+/// <summary>Вкладка картинок в проекте: параметры, путь к исходнику, позиция кадра видео и ручные правки по кадрам.</summary>
 public sealed class ImageProjectTab
 {
-    public ImageProjectTab(ImageTabParameters parameters, string? sourcePath = null, FramePixelOverrides? edits = null)
+    public ImageProjectTab(ImageTabParameters parameters, string? sourcePath = null, FramePixelOverrides? edits = null, long? sourcePositionTicks = null)
     {
         ArgumentNullException.ThrowIfNull(parameters);
+        if (sourcePositionTicks is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sourcePositionTicks), sourcePositionTicks, "Video position must not be negative.");
+        }
+
         Parameters = parameters;
         SourcePath = Clean(sourcePath);
         Edits = edits ?? new FramePixelOverrides();
+        SourcePositionTicks = sourcePositionTicks;
     }
 
     public ImageTabParameters Parameters { get; }
@@ -42,6 +48,9 @@ public sealed class ImageProjectTab
     public string? SourcePath { get; }
 
     public FramePixelOverrides Edits { get; }
+
+    /// <summary>Позиция кадра видео в квантах 100 нс; null — исходник не видео (решение N-87).</summary>
+    public long? SourcePositionTicks { get; }
 
     public static ImageProjectTab CreateDefault() => new(ImageTabParameters.CreateDefault());
 

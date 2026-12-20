@@ -3,6 +3,7 @@ using Image2Gdram.Core.Settings;
 using Image2Gdram.Core.Text;
 using Image2Gdram.Fonts.Wpf;
 using Image2Gdram.Imaging.Wic;
+using Image2Gdram.Video.Mf;
 using image2gdram_converter.Services;
 using image2gdram_converter.ViewModels;
 
@@ -38,7 +39,8 @@ public partial class App : Application
                 new SettingsAutosave(Dispatcher),
                 new WicImageDecoder(),
                 new WpfGlyphOutlineProvider(),
-                UserText.Language(localization, language, loaded.Settings.Language)),
+                UserText.Language(localization, language, loaded.Settings.Language),
+                new MfVideoDecoder()),
         };
         MainWindow = window;
         window.Show();

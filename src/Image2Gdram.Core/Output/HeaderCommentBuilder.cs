@@ -3,6 +3,7 @@ using System.Text;
 using Image2Gdram.Core.Diagnostics;
 using Image2Gdram.Core.Packing;
 using Image2Gdram.Core.Text;
+using Image2Gdram.Core.Video;
 
 namespace Image2Gdram.Core.Output;
 
@@ -122,6 +123,12 @@ public static class HeaderCommentBuilder
     private static string DescribeSource(ImageOutputData image, ICollection<Diagnostic> diagnostics)
     {
         string name = Clean(image.Source.FileName, HeaderField.SourceFile, diagnostics);
+        if (image.Source.SourcePosition is { } position)
+        {
+            // Видео: имя файла и метка времени кадра (решение N-90).
+            return $"{name}, {VideoTime.Format(position)}";
+        }
+
         if (image.AllFrames)
         {
             return $"{name}, все кадры ({image.FrameCount.ToString(CultureInfo.InvariantCulture)})";

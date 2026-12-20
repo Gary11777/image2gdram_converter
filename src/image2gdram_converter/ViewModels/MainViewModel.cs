@@ -2,11 +2,13 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Image2Gdram.Core.Diagnostics;
 using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Imaging;
 using Image2Gdram.Core.Presets;
 using Image2Gdram.Core.Projects;
 using Image2Gdram.Core.Settings;
+using Image2Gdram.Core.Video;
 using image2gdram_converter.Services;
 
 namespace image2gdram_converter.ViewModels;
@@ -21,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IFileDialogService _files;
     private readonly ISettingsAutosave _autosave;
     private readonly IImageDecoder _decoder;
+    private readonly IVideoDecoder? _videoDecoder;
     private LastFolders _folders;
     private string? _projectPath;
     private bool _dirty;
@@ -40,7 +43,8 @@ public sealed partial class MainViewModel : ObservableObject
         ISettingsAutosave autosave,
         IImageDecoder decoder,
         IGlyphOutlineProvider outlines,
-        string? startupNote = null)
+        string? startupNote = null,
+        IVideoDecoder? videoDecoder = null)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(loaded);
@@ -59,6 +63,7 @@ public sealed partial class MainViewModel : ObservableObject
         _files = files;
         _autosave = autosave;
         _decoder = decoder;
+        _videoDecoder = videoDecoder;
         _folders = _settings.Folders;
         Image = new ImageConverterViewModel(
             localization,
@@ -69,7 +74,8 @@ public sealed partial class MainViewModel : ObservableObject
             decoder,
             PresetCatalog.Shared,
             _settings.UserPresets,
-            _settings.Image.Parameters);
+            _settings.Image.Parameters,
+            videoDecoder);
         Image.RememberNameSource(_settings.Image.SourcePath);
         Image.SetFolders(_folders.OpenImage, _folders.SaveOutput);
         Image.ParametersChanged = OnParametersChanged;
@@ -265,24 +271,33 @@ public sealed partial class MainViewModel : ObservableObject
         Image.LoadState(loaded.Project.Image.Parameters, schedule: false);
         Image.ReplaceEdits(loaded.Project.Image.Edits);
         Font.Load(loaded.Project.Font);
-        if (loaded.Project.Image.SourcePath is string imagePath
-            && imagePath.Length > 0
-            && File.Exists(imagePath))
+        Image.DisposeVideoSource();
+        long? savedPosition = loaded.Project.Image.SourcePositionTicks;
+        string? imagePath = loaded.Project.Image.SourcePath;
+        var extraNotes = new List<string>();
+        if (!string.IsNullOrEmpty(imagePath) && File.Exists(imagePath))
         {
-            try
+            if (VideoFileSniffer.IsVideoFile(imagePath))
             {
-                DecodedImage decoded = _decoder.Decode(imagePath);
-                Image.LoadDecoded(decoded, imagePath, resetFrame: false, userAction: false);
+                OpenProjectVideo(imagePath, savedPosition, extraNotes);
             }
-            catch (ImageLoadException ex)
+            else
             {
-                Image.UnloadPixels();
-                StatusText = UserText.ImageLoad(_loc, ex);
+                try
+                {
+                    DecodedImage decoded = _decoder.Decode(imagePath);
+                    Image.LoadDecoded(decoded, imagePath, resetFrame: false, userAction: false);
+                }
+                catch (ImageLoadException ex)
+                {
+                    Image.LoadUnavailableSource(imagePath, null);
+                    StatusText = UserText.ImageLoad(_loc, ex);
+                }
             }
         }
         else
         {
-            Image.UnloadPixels();
+            Image.LoadUnavailableSource(imagePath, savedPosition);
         }
 
         _projectPath = Path.GetFullPath(path);
@@ -290,10 +305,65 @@ public sealed partial class MainViewModel : ObservableObject
         _loading = false;
         Remember(path, SessionFolder.OpenProject);
         UpdateTitle();
-        string notes = string.Join(Environment.NewLine, loaded.Diagnostics.Select(item => UserText.Diagnostic(_loc, item)));
+        string notes = string.Join(
+            Environment.NewLine,
+            loaded.Diagnostics.Select(item => UserText.Diagnostic(_loc, item)).Concat(extraNotes));
         if (notes.Length > 0)
         {
             StatusText = notes;
+        }
+    }
+
+    /// <summary>
+    /// Видеоисточник проекта (N-87): кадр читается на сохранённой позиции без диалога выбора кадра
+    /// и без сброса прямоугольника. Позиция за концом ролика даёт последний кадр с предупреждением;
+    /// при ошибке открытия путь и позиция остаются в состоянии вкладки для повторного сохранения.
+    /// Чтение синхронное, как декодирование WIC в ветке изображений выше.
+    /// </summary>
+    private void OpenProjectVideo(string path, long? savedPositionTicks, List<string> extraNotes)
+    {
+        if (_videoDecoder is null)
+        {
+            Image.LoadUnavailableSource(path, savedPositionTicks);
+            StatusText = _loc.Get("Error.Video.NotAvailable");
+            return;
+        }
+
+        TimeSpan requested = savedPositionTicks is long ticks ? TimeSpan.FromTicks(ticks) : TimeSpan.Zero;
+        IVideoFrameSource source;
+        VideoFrame frame;
+        try
+        {
+            source = _videoDecoder.Open(path);
+            try
+            {
+                frame = source.ReadFrameAt(requested);
+            }
+            catch
+            {
+                source.Dispose();
+                throw;
+            }
+        }
+        catch (VideoLoadException ex)
+        {
+            Image.LoadUnavailableSource(path, savedPositionTicks);
+            StatusText = UserText.VideoLoad(_loc, ex);
+            return;
+        }
+
+        Image.AttachVideoFrame(source, frame, path);
+        if (requested > source.Info.Duration)
+        {
+            extraNotes.Add(UserText.Diagnostic(_loc, new Diagnostic(
+                DiagnosticCode.VideoPositionBeyondEnd,
+                DiagnosticSeverity.Warning,
+                new[]
+                {
+                    VideoTime.Format(requested),
+                    VideoTime.Format(source.Info.Duration),
+                    VideoTime.Format(frame.Timestamp),
+                })));
         }
     }
 
@@ -312,7 +382,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var document = new ProjectDocument(
-                new ImageProjectTab(Image.ToParameters(), Image.SourcePath, Image.Edits),
+                new ImageProjectTab(Image.ToParameters(), Image.SourcePath, Image.Edits, Image.VideoPositionTicks),
                 Font.ToProject());
             ProjectSerializer.Save(document, path);
             _projectPath = Path.GetFullPath(path);

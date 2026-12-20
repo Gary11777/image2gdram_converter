@@ -3,6 +3,7 @@ using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Fonts.Import;
 using Image2Gdram.Core.Packing;
 using Image2Gdram.Core.Settings;
+using Image2Gdram.Core.Video;
 using Image2Gdram.Fonts.Wpf;
 using Image2Gdram.Imaging.Wic;
 using image2gdram_converter;
@@ -22,6 +23,7 @@ internal sealed class Session : IDisposable
         var settings = new SettingsService(_directory, _directory);
         var localization = new LocalizationService();
         localization.UseApplicationResources();
+        Text = localization;
         Decoder = new WicImageDecoder();
         Model = new MainViewModel(
             settings,
@@ -38,6 +40,9 @@ internal sealed class Session : IDisposable
     }
 
     public WicImageDecoder Decoder { get; }
+
+    /// <summary>Локализация сессии — для ViewModel, создаваемых вне главного окна (диалог кадра).</summary>
+    public ILocalizationService Text { get; }
 
     public MainViewModel Model { get; }
 
@@ -66,6 +71,8 @@ internal sealed class Session : IDisposable
         public void Alert(string message) => Console.Error.WriteLine("ALERT: " + message);
 
         public ImportPick? AskImport(IReadOnlyList<ImportedArray> arrays, FontCellSize cell, PackingOptions packing) => null;
+
+        public VideoFrame? PickVideoFrame(IVideoFrameSource source, TimeSpan start) => null;
     }
 
     private sealed class NoFiles : IFileDialogService

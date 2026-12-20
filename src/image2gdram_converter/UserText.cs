@@ -6,6 +6,7 @@ using Image2Gdram.Core.Output;
 using Image2Gdram.Core.Presets;
 using Image2Gdram.Core.Projects;
 using Image2Gdram.Core.Settings;
+using Image2Gdram.Core.Video;
 using image2gdram_converter.Services;
 
 namespace image2gdram_converter;
@@ -28,6 +29,29 @@ public static class UserText
             ImageLoadError.Unsupported => text.Get("Error.Image.Unsupported"),
             ImageLoadError.Corrupted => text.Get("Error.Image.Corrupted"),
             _ => text.Format("Error.Image.IoError", error.InnerException?.Message ?? error.Message),
+        };
+    }
+
+    /// <summary>Сообщение об ошибке видео по коду ядра (N-88); фразы — в словаре Error.Video.*.</summary>
+    public static string VideoLoad(ILocalizationService text, VideoLoadException error)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(error);
+        return error.Error switch
+        {
+            VideoLoadError.TooLarge => text.Format(
+                "Error.Video.TooLarge",
+                error.Width ?? 0,
+                error.Height ?? 0,
+                ImageLimits.MaxSide),
+            VideoLoadError.Unsupported => text.Get("Error.Video.Unsupported"),
+            VideoLoadError.NoVideoStream => text.Get("Error.Video.NoVideoStream"),
+            VideoLoadError.CodecMissing => error.FourCC is null
+                ? text.Get("Error.Video.CodecMissingUnknown")
+                : text.Format("Error.Video.CodecMissing", error.FourCC),
+            VideoLoadError.Corrupted => text.Get("Error.Video.Corrupted"),
+            VideoLoadError.MediaFoundationUnavailable => text.Get("Error.Video.MediaFoundationUnavailable"),
+            _ => text.Format("Error.Video.IoError", error.InnerException?.Message ?? error.Message),
         };
     }
 
@@ -138,6 +162,7 @@ public static class UserText
             DiagnosticCode.ImportValueCountMismatch => text.Format("Diag.ImportCount", At(0), At(1)),
             DiagnosticCode.SettingsFileReset => text.Format("Diag.SettingsReset", At(0)),
             DiagnosticCode.ProjectSourceNotFound => text.Format("Diag.SourceMissing", Role(text, At(0)), At(1)),
+            DiagnosticCode.VideoPositionBeyondEnd => text.Format("Diag.VideoPositionBeyondEnd", At(0), At(1), At(2)),
             _ => diagnostic.Code.ToString(),
         };
     }

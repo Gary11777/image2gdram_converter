@@ -3,6 +3,7 @@ using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Fonts.Import;
 using Image2Gdram.Core.Imaging;
 using Image2Gdram.Core.Packing;
+using Image2Gdram.Core.Video;
 using image2gdram_converter;
 using image2gdram_converter.Services;
 
@@ -61,6 +62,101 @@ internal sealed class FakeDialogs : IDialogService
     {
         ImportAsks++;
         return ImportAnswer;
+    }
+
+    public VideoFrame? PickFrameAnswer { get; set; }
+
+    public int PickFrameCalls { get; private set; }
+
+    public TimeSpan? LastPickStart { get; private set; }
+
+    public IVideoFrameSource? LastPickSource { get; private set; }
+
+    public VideoFrame? PickVideoFrame(IVideoFrameSource source, TimeSpan start)
+    {
+        PickFrameCalls++;
+        LastPickSource = source;
+        LastPickStart = start;
+        return PickFrameAnswer;
+    }
+}
+
+/// <summary>
+/// Поддельный источник кадров видео: отдаёт кадр по позиции; позиция за концом ролика
+/// даёт последний кадр, как реальный источник (N-92).
+/// </summary>
+internal sealed class FakeVideoSource : IVideoFrameSource
+{
+    private readonly Func<TimeSpan, RgbaImage> _frameAt;
+
+    public FakeVideoSource(RgbaImage frame)
+        : this(_ => frame, frame.Width, frame.Height)
+    {
+    }
+
+    public FakeVideoSource(Func<TimeSpan, RgbaImage> frameAt, int width = 4, int height = 2, TimeSpan? duration = null)
+    {
+        _frameAt = frameAt;
+        Duration = duration ?? TimeSpan.FromSeconds(3);
+        Info = new VideoInfo("avc1", width, height, 0, Duration, 30.0);
+    }
+
+    public TimeSpan Duration { get; }
+
+    public VideoInfo Info { get; }
+
+    public int DisposeCount { get; private set; }
+
+    public TimeSpan? LastPosition { get; private set; }
+
+    public int NextFrameCalls { get; private set; }
+
+    public int KeyFrameCalls { get; private set; }
+
+    public VideoFrame ReadFrameAt(TimeSpan position, CancellationToken cancellationToken = default)
+    {
+        LastPosition = position;
+        TimeSpan effective = position > Duration ? Duration : position;
+        return new VideoFrame(_frameAt(effective), effective, TimeSpan.FromMilliseconds(33));
+    }
+
+    public VideoFrame? ReadNextFrame(CancellationToken cancellationToken = default)
+    {
+        NextFrameCalls++;
+        return new VideoFrame(_frameAt(TimeSpan.Zero), TimeSpan.Zero, TimeSpan.FromMilliseconds(33));
+    }
+
+    public VideoFrame ReadKeyFrameNear(TimeSpan position, CancellationToken cancellationToken = default)
+    {
+        KeyFrameCalls++;
+        LastPosition = position;
+        return new VideoFrame(_frameAt(position), position, TimeSpan.FromMilliseconds(33));
+    }
+
+    public void Dispose() => DisposeCount++;
+}
+
+/// <summary>Поддельный декодер видео: отдаёт настроенный источник или бросает настроенную ошибку.</summary>
+internal sealed class FakeVideoDecoder : IVideoDecoder
+{
+    public FakeVideoSource? Source { get; set; }
+
+    public VideoLoadException? Error { get; set; }
+
+    public int OpenCount { get; private set; }
+
+    public string? LastPath { get; private set; }
+
+    public IVideoFrameSource Open(string path)
+    {
+        OpenCount++;
+        LastPath = path;
+        if (Error is not null)
+        {
+            throw Error;
+        }
+
+        return Source ?? throw new InvalidOperationException("No source configured.");
     }
 }
 

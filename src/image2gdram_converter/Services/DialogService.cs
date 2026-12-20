@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using Image2Gdram.Core.Fonts;
 using Image2Gdram.Core.Fonts.Import;
 using Image2Gdram.Core.Packing;
+using Image2Gdram.Core.Video;
+using image2gdram_converter.ViewModels;
 using image2gdram_converter.Views;
 
 namespace image2gdram_converter.Services;
@@ -45,6 +47,25 @@ public sealed class DialogService : IDialogService
     {
         var dialog = new ImportDialog(_text, arrays, cell, packing);
         return dialog.ShowDialog() == true ? dialog.Pick : null;
+    }
+
+    public VideoFrame? PickVideoFrame(IVideoFrameSource source, TimeSpan start)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var vm = new VideoFramePickerViewModel(source, start, _text);
+        var window = new VideoFramePickerWindow(vm);
+        Window? owner = Application.Current?.MainWindow;
+        if (owner is { IsVisible: true })
+        {
+            window.Owner = owner;
+        }
+        else
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        window.ShowDialog();
+        return vm.Accepted ? vm.TakenFrame : null;
     }
 
     private T? Show<T>(string message, TextBox? box, IInputElement? focus, params (string Key, T Result)[] buttons)
