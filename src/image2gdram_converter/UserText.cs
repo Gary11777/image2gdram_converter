@@ -160,6 +160,7 @@ public static class UserText
             DiagnosticCode.ImportValueCountMismatch => text.Format("Diag.ImportCount", At(0), At(1)),
             DiagnosticCode.SettingsFileReset => text.Format("Diag.SettingsReset", At(0)),
             DiagnosticCode.ProjectSourceNotFound => text.Format("Diag.SourceMissing", Role(text, At(0)), At(1)),
+            DiagnosticCode.VideoPositionBeyondEnd => text.Format("Diag.VideoPositionBeyondEnd", At(0), At(1), At(2)),
             _ => diagnostic.Code.ToString(),
         };
     }

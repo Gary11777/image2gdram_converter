@@ -104,6 +104,29 @@ public class HeaderCommentTests
     }
 
     [Fact]
+    public void Video_source_shows_its_frame_time()
+    {
+        var data = new ImageOutputData(
+            128,
+            64,
+            new byte[1024],
+            PackingOptions.Default,
+            new ImageSourceInfo("clip.mp4", 1, 1, TimeSpan.FromMilliseconds(12_345)),
+            PresetInfo.Custom);
+
+        IReadOnlyList<string> lines = HeaderCommentBuilder.Build(data, OutputTestData.Options(OutputFormat.CStm32), new List<Diagnostic>());
+
+        Assert.Equal("Источник: clip.mp4, 00:12.345; пресет: Пользовательский", lines[1]);
+    }
+
+    [Fact]
+    public void Negative_source_position_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ImageSourceInfo("clip.mp4", 1, 1, TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact]
     public void Preset_variants()
     {
         Assert.EndsWith("пресет: Пользовательский (на основе WG240128A)", Header(PresetInfo.CustomBasedOn("WG240128A"))[1]);

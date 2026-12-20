@@ -7,6 +7,30 @@ namespace Image2Gdram.Core.Video;
 public static class VideoFileSniffer
 {
     /// <summary>
+    /// Признак видео по содержимому файла: читаются первые 4096 байт и проверяются на бокс ftyp.
+    /// Ошибки чтения (файл отсутствует, нет доступа) дают false — файл считается не видео.
+    /// </summary>
+    public static bool IsVideoFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            byte[] header = new byte[4096];
+            int read;
+            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                read = stream.Read(header, 0, header.Length);
+            }
+
+            return IsVideo(header.AsSpan(0, read));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// true, если в заголовке есть бокс ftyp. Боксы читаются с начала буфера по их размерам;
     /// байты ftyp внутри полезной нагрузки другого бокса не считаются.
     /// </summary>

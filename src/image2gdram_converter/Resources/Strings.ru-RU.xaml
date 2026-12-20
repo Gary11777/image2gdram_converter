@@ -209,6 +209,7 @@
     <sys:String x:Key="Diag.ImportCount">Ожидалось значений: {0}, в файле: {1}.</sys:String>
     <sys:String x:Key="Diag.SettingsReset">Файл настроек повреждён и не использован: {0}</sys:String>
     <sys:String x:Key="Diag.SourceMissing">Исходный файл ({0}) не найден: {1}. Параметры и правки загружены.</sys:String>
+    <sys:String x:Key="Diag.VideoPositionBeyondEnd">Сохранённая позиция кадра {0} за концом ролика (длительность {1}); загружен последний кадр {2}.</sys:String>
     <sys:String x:Key="Diag.LegacyStretch">Режим «Растянуть» из старого файла заменён вписыванием: пропорции фрагмента всегда совпадают с шириной и высотой.</sys:String>
     <sys:String x:Key="Header.SourceFile">исходный файл</sys:String>
     <sys:String x:Key="Header.FontFamily">гарнитура</sys:String>

@@ -36,6 +36,9 @@ internal sealed class PreviewRequest
 
     public string? SourcePath { get; init; }
 
+    /// <summary>Метка времени текущего кадра видео для заголовка-комментария (N-90); null — не видео.</summary>
+    public TimeSpan? SourcePosition { get; init; }
+
     public int FrameIndex { get; init; }
 
     public bool ExportAll { get; init; }

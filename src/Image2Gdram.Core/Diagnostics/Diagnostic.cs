@@ -51,6 +51,13 @@ public enum DiagnosticCode
     /// (п. 4.5 ТЗ, решение N-16). Аргументы: роль (<c>image</c>, <c>sheet</c> или <c>import</c>) и путь.
     /// </summary>
     ProjectSourceNotFound,
+
+    /// <summary>
+    /// Сохранённая в проекте позиция кадра видео за концом ролика; загружен последний кадр (решение N-87).
+    /// Аргументы: запрошенная позиция, длительность ролика и метка загруженного кадра — в формате
+    /// <see cref="Video.VideoTime.Format"/> (<c>mm:ss.fff</c>).
+    /// </summary>
+    VideoPositionBeyondEnd,
 }
 
 /// <summary>Неблокирующее сообщение ядра. Аргументы — строки в <see cref="System.Globalization.CultureInfo.InvariantCulture"/>.</summary>

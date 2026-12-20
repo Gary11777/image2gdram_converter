@@ -91,6 +91,29 @@ public class VideoFileSnifferTests
         Assert.False(VideoFileSniffer.IsVideo(header));
     }
 
+    [Fact]
+    public void IsVideoFile_reads_the_header_from_disk()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "i2g-sniffer-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string video = Path.Combine(dir, "clip.bin");
+            File.WriteAllBytes(video, Box("ftyp", Encoding.ASCII.GetBytes("isom")));
+            Assert.True(VideoFileSniffer.IsVideoFile(video));
+
+            string text = Path.Combine(dir, "notes.txt");
+            File.WriteAllText(text, "hello world, this is text");
+            Assert.False(VideoFileSniffer.IsVideoFile(text));
+
+            Assert.False(VideoFileSniffer.IsVideoFile(Path.Combine(dir, "missing.mp4")));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private static byte[] Box(string fourCC, byte[] payload)
     {
         byte[] box = new byte[8 + payload.Length];

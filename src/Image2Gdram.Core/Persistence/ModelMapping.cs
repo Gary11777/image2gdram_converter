@@ -606,6 +606,7 @@ internal static class ProjectMapping
             {
                 Parameters = ParameterMapping.FromImage(project.Image.Parameters),
                 Source = PathMapping.Capture(projectFile, project.Image.SourcePath),
+                SourcePositionTicks = project.Image.SourcePositionTicks,
                 Edits = EditMapping.Capture(project.Image.Edits),
             },
             Font = new ProjectFontDto
@@ -640,7 +641,8 @@ internal static class ProjectMapping
             new ImageProjectTab(
                 ParameterMapping.ToImage(dto.Image.Parameters, strict: true, dto.FormatVersion),
                 imagePath,
-                EditMapping.ToModel(dto.Image.Edits)),
+                EditMapping.ToModel(dto.Image.Edits),
+                dto.Image.SourcePositionTicks),
             new FontProjectTab(
                 fontParameters,
                 GlyphMapping.ToTable(fontParameters.Cell, dto.Font.Glyphs),

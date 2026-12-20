@@ -27,15 +27,21 @@ public abstract class OutputData
 /// <summary>Исходный файл изображения для строки «Источник» (решение N-02).</summary>
 public sealed record ImageSourceInfo
 {
-    public ImageSourceInfo(string fileName, int sourceFrameCount = 1, int selectedFrame = 1)
+    public ImageSourceInfo(string fileName, int sourceFrameCount = 1, int selectedFrame = 1, TimeSpan? sourcePosition = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentOutOfRangeException.ThrowIfLessThan(sourceFrameCount, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(selectedFrame, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(selectedFrame, sourceFrameCount);
+        if (sourcePosition < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sourcePosition), sourcePosition, "Video position must not be negative.");
+        }
+
         FileName = Path.GetFileName(fileName);
         SourceFrameCount = sourceFrameCount;
         SelectedFrame = selectedFrame;
+        SourcePosition = sourcePosition;
     }
 
     /// <summary>Только имя файла, без пути.</summary>
@@ -46,6 +52,9 @@ public sealed record ImageSourceInfo
 
     /// <summary>Выбранный кадр, нумерация с 1 (решение N-20).</summary>
     public int SelectedFrame { get; }
+
+    /// <summary>Позиция кадра видео; null — исходник не видео (решение N-90).</summary>
+    public TimeSpan? SourcePosition { get; }
 }
 
 /// <summary>

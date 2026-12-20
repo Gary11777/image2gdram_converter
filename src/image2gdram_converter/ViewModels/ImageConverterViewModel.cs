@@ -31,6 +31,12 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
     /// <summary>Метка времени текущего кадра видео; старт диалога выбора и подпись под именем файла.</summary>
     private TimeSpan? _videoFrameTimestamp;
+
+    /// <summary>
+    /// Позиция кадра видео, восстановленная из проекта, когда сам ролик не открылся (N-87):
+    /// файл отсутствует или не декодируется. Сохраняется при повторной записи проекта.
+    /// </summary>
+    private long? _restoredVideoPositionTicks;
     private readonly PresetCatalog _catalog;
     private readonly UserPresetStore _users;
     private readonly PackerRegistry _packers = PackerRegistry.CreateDefault();
@@ -242,6 +248,12 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
     public string VideoTimeText => _videoFrameTimestamp is { } timestamp ? VideoTime.Format(timestamp) : string.Empty;
 
+    /// <summary>
+    /// Позиция кадра видео в квантах 100 нс для записи в проект (N-87): метка текущего кадра,
+    /// а если ролик не открыт — позиция, восстановленная из файла проекта; null — источник не видео.
+    /// </summary>
+    public long? VideoPositionTicks => _videoFrameTimestamp?.Ticks ?? _restoredVideoPositionTicks;
+
     public string SourceName => string.IsNullOrWhiteSpace(_sourcePath) ? string.Empty : Path.GetFileName(_sourcePath);
 
     public string PresetCaption => Presets.Caption;
@@ -409,6 +421,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         _image = image;
         _sourcePath = path;
         _nameSourcePath = path;
+        _restoredVideoPositionTicks = null;
         if (resetFrame || _selectedFrame < 1 || _selectedFrame > image.Frames.Count)
         {
             _selectedFrame = 1;
@@ -443,6 +456,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         _image = null;
         _pending = null;
         _crop = null;
+        _restoredVideoPositionTicks = null;
         RebuildFrames();
         NotifyCrop();
         Schedule();
@@ -457,6 +471,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         _history.Clear();
         _selectedFrame = 1;
         _exportAll = false;
+        _restoredVideoPositionTicks = null;
         RebuildFrames();
         NotifyUndo();
         OnPropertyChanged(nameof(SelectedFrame));
@@ -470,6 +485,40 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         _history.Clear();
         NotifyUndo();
     }
+
+    /// <summary>
+    /// Состояние вкладки, когда исходник проекта не открылся (файл отсутствует, не декодируется
+    /// или видео недоступно, N-87): пикселей нет, но путь исходника, прямоугольник фрагмента
+    /// и позиция кадра видео остаются в состоянии, чтобы повторное сохранение проекта ничего
+    /// не теряло. Прямоугольник и отложенное наследие не трогаются: их загружает LoadState.
+    /// </summary>
+    public void LoadUnavailableSource(string? path, long? videoPositionTicks)
+    {
+        if (videoPositionTicks is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(videoPositionTicks), videoPositionTicks, "Video position must not be negative.");
+        }
+
+        DisposeVideoSource();
+        _image = null;
+        _sourcePath = path;
+        _nameSourcePath = path;
+        _restoredVideoPositionTicks = videoPositionTicks;
+        RebuildFrames();
+        NotifyCrop();
+        OnPropertyChanged(nameof(SourcePath));
+        OnPropertyChanged(nameof(SourceFiles));
+        UpdateAutomaticName();
+        Schedule();
+    }
+
+    /// <summary>
+    /// Подключает открытый источник видео и кадр на сохранённой позиции проекта (N-87):
+    /// без диалога выбора кадра и без сброса прямоугольника фрагмента — параметры уже
+    /// загружены через <see cref="LoadState"/>. Источник остаётся у вкладки и ею освобождается.
+    /// </summary>
+    public void AttachVideoFrame(IVideoFrameSource source, VideoFrame frame, string path) =>
+        SetVideoSource(source, frame, path, resetFrame: false, userAction: false);
 
     public ImageTabParameters ToParameters() => new()
     {
@@ -822,7 +871,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         OpenImageCommand.NotifyCanExecuteChanged();
         try
         {
-            if (IsVideoFile(path))
+            if (VideoFileSniffer.IsVideoFile(path))
             {
                 await LoadVideoAsync(path).ConfigureAwait(true);
                 return;
@@ -855,26 +904,6 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         {
             _busy = false;
             OpenImageCommand.NotifyCanExecuteChanged();
-        }
-    }
-
-    /// <summary>Признак видео по содержимому файла (бокс ftyp, N-93), а не по расширению.</summary>
-    private static bool IsVideoFile(string path)
-    {
-        try
-        {
-            byte[] header = new byte[4096];
-            int read;
-            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                read = stream.Read(header, 0, header.Length);
-            }
-
-            return VideoFileSniffer.IsVideo(header.AsSpan(0, read));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
         }
     }
 
@@ -913,11 +942,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
             return;
         }
 
-        DisposeVideoSource();
-        _videoSource = source;
-        _videoFrameTimestamp = frame.Timestamp;
-        LoadDecoded(new DecodedImage(ImageFileFormat.Video, new[] { frame.Image }), path, resetFrame: true, userAction: true);
-        NotifyVideoState();
+        SetVideoSource(source, frame, path, resetFrame: true, userAction: true);
         _openFolder = Path.GetDirectoryName(path);
         FileUsed?.Invoke(path, SessionFolder.OpenImage);
 
@@ -967,6 +992,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
         _image = new DecodedImage(ImageFileFormat.Video, new[] { frame.Image });
         _videoFrameTimestamp = frame.Timestamp;
+        _restoredVideoPositionTicks = null;
         _selectedFrame = 1;
         RebuildFrames();
         NotifyVideoState();
@@ -984,7 +1010,21 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
         PickVideoFrameCommand.NotifyCanExecuteChanged();
     }
 
-    private void DisposeVideoSource()
+    /// <summary>Заменяет источник видео и кадр; прямоугольник сбрасывается только при userAction (N-80, N-84).</summary>
+    private void SetVideoSource(IVideoFrameSource source, VideoFrame frame, string path, bool resetFrame, bool userAction)
+    {
+        DisposeVideoSource();
+        _videoSource = source;
+        _videoFrameTimestamp = frame.Timestamp;
+        LoadDecoded(new DecodedImage(ImageFileFormat.Video, new[] { frame.Image }), path, resetFrame, userAction);
+        NotifyVideoState();
+    }
+
+    /// <summary>
+    /// Освобождает источник видео и сбрасывает признак видео. Вызывается при смене исходника
+    /// любым путём, в том числе при открытии проекта (N-87).
+    /// </summary>
+    public void DisposeVideoSource()
     {
         _videoSource?.Dispose();
         _videoSource = null;
@@ -1040,6 +1080,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
             Preset = _binding.ToInfo(FindPreset),
             Image = _image,
             SourcePath = _sourcePath,
+            SourcePosition = _videoFrameTimestamp,
             FrameIndex = FrameIndex,
             ExportAll = _exportAll && _image.IsAnimated,
             Edits = CloneEdits(_edits),
@@ -1080,7 +1121,8 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
             var info = new ImageSourceInfo(
                 string.IsNullOrWhiteSpace(request.SourcePath) ? "image" : request.SourcePath,
                 request.Image.Frames.Count,
-                selected + 1);
+                selected + 1,
+                request.SourcePosition);
             OutputData data = request.ExportAll
                 ? new ImageOutputData(bitmap.Width, bitmap.Height, packed, true, request.Packing, info, request.Preset)
                 : new ImageOutputData(bitmap.Width, bitmap.Height, packed[0], request.Packing, info, request.Preset);

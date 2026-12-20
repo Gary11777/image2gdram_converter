@@ -227,6 +227,84 @@ public sealed class ProjectSerializerTests : IDisposable
     }
 
     [Fact]
+    public void Video_position_roundtrips_and_the_second_save_matches_byte_for_byte()
+    {
+        string video = Path.Combine(_root, "clip.mp4");
+        File.WriteAllBytes(video, new byte[] { 1, 2, 3 });
+        var project = new ProjectDocument(
+            new ImageProjectTab(ImageTabParameters.CreateDefault(), video, sourcePositionTicks: 50_000_000),
+            FontProjectTab.CreateDefault());
+        string path = Path.Combine(_root, "video.iiu");
+
+        ProjectSerializer.Save(project, path);
+        byte[] first = File.ReadAllBytes(path);
+        Assert.Contains("\"sourcePositionTicks\": 50000000", File.ReadAllText(path), StringComparison.Ordinal);
+
+        ProjectLoadResult loaded = ProjectSerializer.Load(path);
+        Assert.Equal(50_000_000, loaded.Project.Image.SourcePositionTicks);
+        Assert.Empty(loaded.Diagnostics);
+
+        ProjectSerializer.Save(loaded.Project, path);
+        Assert.Equal(first, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void Project_without_a_video_position_omits_the_field_and_loads_it_as_null()
+    {
+        string path = Path.Combine(_root, "plain.iiu");
+        ProjectSerializer.Save(ProjectDocument.CreateDefault(), path);
+
+        Assert.DoesNotContain("sourcePositionTicks", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Null(ProjectSerializer.Load(path).Project.Image.SourcePositionTicks);
+    }
+
+    [Fact]
+    public void Old_v3_file_without_the_field_loads_with_a_null_position()
+    {
+        string video = Path.Combine(_root, "clip.mp4");
+        File.WriteAllBytes(video, new byte[] { 1 });
+        var project = new ProjectDocument(
+            new ImageProjectTab(ImageTabParameters.CreateDefault(), video, sourcePositionTicks: 50_000_000),
+            FontProjectTab.CreateDefault());
+        string path = Path.Combine(_root, "old.iiu");
+        ProjectSerializer.Save(project, path);
+
+        // Убрать строку с полем — так выглядит файл версии 3, сохранённый до появления позиции.
+        string saved = File.ReadAllText(path);
+        int index = saved.IndexOf("\"sourcePositionTicks\"", StringComparison.Ordinal);
+        Assert.True(index >= 0);
+        int lineStart = saved.LastIndexOf('\n', index) + 1;
+        int lineEnd = saved.IndexOf('\n', index);
+        File.WriteAllText(path, saved.Remove(lineStart, lineEnd - lineStart + 1));
+
+        ProjectLoadResult loaded = ProjectSerializer.Load(path);
+        Assert.Null(loaded.Project.Image.SourcePositionTicks);
+        Assert.Equal(Path.GetFullPath(video), loaded.Project.Image.SourcePath);
+    }
+
+    [Fact]
+    public void Negative_video_position_is_rejected_as_a_corrupt_file()
+    {
+        string path = Path.Combine(_root, "negative.iiu");
+        ProjectSerializer.Save(ProjectDocument.CreateDefault(), path);
+        string saved = File.ReadAllText(path);
+        int index = saved.IndexOf("\"edits\"", StringComparison.Ordinal);
+        Assert.True(index >= 0);
+        int lineStart = saved.LastIndexOf('\n', index) + 1;
+        File.WriteAllText(path, saved.Insert(lineStart, "    \"sourcePositionTicks\": -1,\n"));
+
+        ProjectException error = Assert.Throws<ProjectException>(() => ProjectSerializer.Load(path));
+        Assert.Equal(ProjectError.Corrupt, error.Error);
+    }
+
+    [Fact]
+    public void Negative_position_is_rejected_by_the_document_model()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ImageProjectTab(ImageTabParameters.CreateDefault(), sourcePositionTicks: -1));
+    }
+
+    [Fact]
     public void Font_table_cell_must_match_the_parameters()
     {
         var project = new ProjectDocument(
