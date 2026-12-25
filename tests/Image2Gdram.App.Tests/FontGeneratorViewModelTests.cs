@@ -26,6 +26,8 @@ public class FontGeneratorViewModelTests : IDisposable
         Assert.Equal(2, harness.Font.PreviewScale);
     }
 
+    // С 0.2.0 выбор пресета на вкладке шрифтов из интерфейса не вызывается: список убран из раздела «Размер» (N-104).
+    // Тест проверяет ViewModel и восстановление сохранённой привязки из settings.json и .iiu.
     [Fact]
     public void Preset_sets_packing_and_scheme_but_not_the_cell()
     {
@@ -281,6 +283,8 @@ public class FontGeneratorViewModelTests : IDisposable
         Assert.False(text[1, 0]);
     }
 
+    // С 0.2.0 команды SavePreset/RenamePreset/DeletePreset на вкладке шрифтов из интерфейса не вызываются (N-104):
+    // сохранение, переименование и удаление пресетов остались на вкладке картинок. Тест проверяет ViewModel и форматы файлов.
     [Fact]
     public void Copy_save_and_user_preset_work_on_the_font_tab()
     {
