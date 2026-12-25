@@ -222,8 +222,9 @@
     <sys:String x:Key="Menu.OpenImport">Импорт массива...</sys:String>
     <sys:String x:Key="Section.Font">Источник символов</sys:String>
     <sys:String x:Key="Section.Ranges">Диапазоны</sys:String>
-    <sys:String x:Key="Section.Glyph">Символ</sys:String>
+    <sys:String x:Key="Section.Glyph">Изображение символа</sys:String>
     <sys:String x:Key="Section.String">Строка</sys:String>
+    <sys:String x:Key="Hint.SheetNotOpen">Растровый лист не открыт. Нажмите «Открыть лист...».</sys:String>
     <sys:String x:Key="Label.SourceKind">Источник</sys:String>
     <sys:String x:Key="Label.Family">Гарнитура</sys:String>
     <sys:String x:Key="Label.FontSize">Размер, px</sys:String>
