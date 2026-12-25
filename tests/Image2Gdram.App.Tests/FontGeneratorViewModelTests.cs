@@ -706,6 +706,119 @@ public class FontGeneratorViewModelTests : IDisposable
         Assert.Equal(full, vm.ArrayName);
     }
 
+    // N-105: выбор источника «Растровый лист» сам читает последний открытый лист по сохранённому пути.
+    [Fact]
+    public void Selecting_the_sheet_source_loads_the_last_opened_sheet()
+    {
+        string path = Path.Combine(_directory, "sheet.png");
+        var decoder = new MapDecoder();
+        decoder.Add(path, new DecodedImage(ImageFileFormat.Png, new[] { SheetImage() }));
+        using var harness = new Harness(_directory, decoder: decoder, font: new FontSettingsTab { SheetPath = path });
+        FontGeneratorViewModel vm = harness.Font;
+        Assert.True(vm.Table.IsEmpty(0x41));
+
+        vm.SourceKind = FontSourceKind.Sheet;
+
+        Assert.True(vm.Table.GetGlyph(0x41)[0, 0]);
+        Assert.False(vm.Table.GetGlyph(0x41)[1, 0]);
+        Assert.False(vm.ShowSheetHint);
+        Assert.Equal(string.Empty, vm.WarningText);
+        Assert.Empty(harness.Dialogs.Alerts);
+    }
+
+    [Fact]
+    public void Startup_with_a_saved_sheet_source_restores_the_samples()
+    {
+        string path = Path.Combine(_directory, "sheet.png");
+        var decoder = new MapDecoder();
+        decoder.Add(path, new DecodedImage(ImageFileFormat.Png, new[] { SheetImage() }));
+        var font = new FontSettingsTab
+        {
+            Parameters = FontTabParameters.CreateDefault() with { SourceKind = FontSourceKind.Sheet },
+            SheetPath = path,
+        };
+        using var harness = new Harness(_directory, decoder: decoder, font: font);
+
+        Assert.True(harness.Font.Table.GetGlyph(0x41)[0, 0]);
+        Assert.False(harness.Font.ShowSheetHint);
+        Assert.Empty(harness.Dialogs.Alerts);
+    }
+
+    [Fact]
+    public void A_missing_sheet_file_warns_without_a_dialog_and_keeps_the_table_empty()
+    {
+        string path = Path.Combine(_directory, "gone.png");
+        using var harness = new Harness(_directory, decoder: new MapDecoder(), font: new FontSettingsTab { SheetPath = path });
+        FontGeneratorViewModel vm = harness.Font;
+
+        vm.SourceKind = FontSourceKind.Sheet;
+
+        Assert.Contains("Не удалось прочитать файл", vm.WarningText, StringComparison.Ordinal);
+        Assert.Empty(harness.Dialogs.Alerts);
+        Assert.True(vm.Table.IsEmpty(0x41));
+        Assert.False(vm.ShowSheetHint);
+    }
+
+    [Fact]
+    public void An_empty_sheet_path_shows_the_open_sheet_hint()
+    {
+        using var harness = new Harness(_directory);
+        FontGeneratorViewModel vm = harness.Font;
+        Assert.False(vm.ShowSheetHint);
+
+        vm.SourceKind = FontSourceKind.Sheet;
+
+        Assert.True(vm.ShowSheetHint);
+        Assert.Equal("Растровый лист не открыт. Нажмите «Открыть лист...».", TestFiles.LoadUiStrings()["Hint.SheetNotOpen"]);
+        Assert.True(vm.Table.IsEmpty(0x41));
+        Assert.Empty(harness.Dialogs.Alerts);
+
+        vm.LoadSheet(SheetImage(), Path.Combine(_directory, "sheet.png"));
+
+        Assert.False(vm.ShowSheetHint);
+        Assert.True(vm.Table.GetGlyph(0x41)[0, 0]);
+    }
+
+    [Fact]
+    public void Switching_to_manual_drawing_still_clears_the_table()
+    {
+        using var harness = new Harness(_directory);
+        FontGeneratorViewModel vm = harness.Font;
+        vm.LoadSheet(SheetImage(), Path.Combine(_directory, "sheet.png"));
+        Assert.False(vm.Table.IsEmpty(0x41));
+
+        vm.SourceKind = FontSourceKind.Manual;
+
+        Assert.True(vm.Table.IsEmpty(0x41));
+    }
+
+    [Fact]
+    public void An_auto_loaded_sheet_keeps_manual_edits()
+    {
+        string path = Path.Combine(_directory, "sheet.png");
+        var decoder = new MapDecoder();
+        decoder.Add(path, new DecodedImage(ImageFileFormat.Png, new[] { SheetImage() }));
+        using var harness = new Harness(_directory, decoder: decoder, font: new FontSettingsTab { SheetPath = path });
+        FontGeneratorViewModel vm = harness.Font;
+        vm.Editor.SelectedCode = 0x41;
+        vm.Editor.ApplyStroke(new[] { (5, 7) }, StrokePaint.Dot);
+        Assert.True(vm.Table.IsManual(0x41));
+
+        vm.SourceKind = FontSourceKind.Sheet;
+
+        Assert.True(vm.Table.IsManual(0x41));
+        Assert.True(vm.Table.GetGlyph(0x41)[5, 7]);
+        Assert.True(vm.Table.GetSourceGlyph(0x41)![0, 0]);
+    }
+
+    /// <summary>Лист 16×16 ячеек 6x8: чёрный пиксель в начале ячейки символа 0x41 («A»).</summary>
+    private static RgbaImage SheetImage()
+    {
+        var image = new RgbaImage(96, 128, 255, 255, 255, 255);
+        image.SetPixel(6, 32, 0, 0, 0, 255);
+        return image;
+    }
+
     private static string[] NameErrors(FontGeneratorViewModel vm) =>
         ((INotifyDataErrorInfo)vm).GetErrors(nameof(FontGeneratorViewModel.ArrayName)).Cast<object>()
             .Select(error => error.ToString()!)
@@ -732,7 +845,7 @@ public class FontGeneratorViewModelTests : IDisposable
 
     private sealed class Harness : IDisposable
     {
-        public Harness(string directory, IRecalcScheduler? scheduler = null)
+        public Harness(string directory, IRecalcScheduler? scheduler = null, IImageDecoder? decoder = null, FontSettingsTab? font = null)
         {
             var settings = new SettingsService(directory, directory).Load().Settings;
             Dialogs = new FakeDialogs();
@@ -745,11 +858,11 @@ public class FontGeneratorViewModelTests : IDisposable
                 Files,
                 Clipboard,
                 scheduler ?? new ImmediateRecalcScheduler(),
-                new UnusedDecoder(),
+                decoder ?? new UnusedDecoder(),
                 new StubOutlines(),
                 PresetCatalog.Shared,
                 settings.UserPresets,
-                settings.Font);
+                font ?? settings.Font);
         }
 
         public FakeDialogs Dialogs { get; }

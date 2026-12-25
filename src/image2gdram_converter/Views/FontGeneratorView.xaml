@@ -35,6 +35,8 @@
                     <Button Content="{DynamicResource Button.OpenImport}" Command="{Binding OpenImportCommand}"/>
                 </StackPanel>
                 <TextBlock Text="{Binding SheetCaption}" TextWrapping="Wrap" Visibility="{Binding IsSheet, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock Text="{DynamicResource Hint.SheetNotOpen}" TextWrapping="Wrap"
+                           Visibility="{Binding ShowSheetHint, Converter={StaticResource BoolToVis}}"/>
                 <TextBlock Text="{Binding ImportCaption}" TextWrapping="Wrap" Visibility="{Binding IsImport, Converter={StaticResource BoolToVis}}"/>
 
                 <StackPanel Visibility="{Binding IsTrueType, Converter={StaticResource BoolToVis}}">
@@ -444,6 +446,8 @@
                                                 SelectedCode="{Binding Editor.SelectedCode}" Invert="{Binding Invert}" Scheme="{Binding Scheme}"/>
                 </ScrollViewer>
                 <DockPanel Grid.Column="1">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Margin="0,0,0,4"
+                               Text="{DynamicResource Section.Glyph}"/>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding Editor.Caption}" Margin="0,0,0,4"/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                         <Button Content="{DynamicResource Button.ClearGlyph}" Command="{Binding Editor.ClearGlyphCommand}" Margin="0,0,4,4"/>

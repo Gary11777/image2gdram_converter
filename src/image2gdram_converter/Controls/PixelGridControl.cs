@@ -433,6 +433,19 @@ public sealed class PixelGridControl : Grid
                 double position = Position(y * zoom, boundary, dpi);
                 context.DrawLine(pen, new Point(0, position), new Point(right, position));
             }
+
+            if (thin)
+            {
+                // Рамка — тем же пером, что тонкие линии, на крайних пикселях крайних клеток:
+                // она не обрезает клетки и не выходит за растр (N-57, N-105).
+                double near = Position(0, thick: false, dpi);
+                double farX = DevicePixels.ToDip((pixels.Width * zoom) - 0.5, dpi);
+                double farY = DevicePixels.ToDip((pixels.Height * zoom) - 0.5, dpi);
+                context.DrawLine(thinPen, new Point(near, 0), new Point(near, bottom));
+                context.DrawLine(thinPen, new Point(farX, 0), new Point(farX, bottom));
+                context.DrawLine(thinPen, new Point(0, near), new Point(right, near));
+                context.DrawLine(thinPen, new Point(0, farY), new Point(right, farY));
+            }
         }
 
         /// <summary>

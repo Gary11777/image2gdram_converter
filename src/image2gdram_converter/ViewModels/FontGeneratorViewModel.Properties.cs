@@ -18,6 +18,9 @@ public sealed partial class FontGeneratorViewModel
 
     public bool IsImport => _sourceKind == FontSourceKind.Import;
 
+    /// <summary>Подсказка «Открыть лист...»: источник — лист, но путь ещё не задан (N-105).</summary>
+    public bool ShowSheetHint => IsSheet && string.IsNullOrWhiteSpace(_sheetPath);
+
     public bool ShowRanges => _sourceKind is FontSourceKind.TrueType or FontSourceKind.Sheet;
 
     public bool ShowGlyphThreshold => IsTrueType && _renderMode == GlyphRenderMode.Antialiased;

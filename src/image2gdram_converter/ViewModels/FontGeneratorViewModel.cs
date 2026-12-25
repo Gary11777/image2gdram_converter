@@ -1011,16 +1011,32 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
             GlyphSet? glyphs = null;
             IReadOnlyList<int> missing = Array.Empty<int>();
             IReadOnlyList<Diagnostic> diagnostics = Array.Empty<Diagnostic>();
+            RgbaImage? loadedSheet = null;
+            string? sourceWarning = null;
             if (request.Job == SourceJob.Clear)
             {
                 glyphs = new GlyphSet(request.Cell);
             }
             else if (request.Job == SourceJob.Render)
             {
-                GlyphSourceResult rendered = RenderSource(request, token);
-                glyphs = rendered.Glyphs;
-                missing = rendered.MissingCodes;
-                diagnostics = rendered.Diagnostics;
+                RgbaImage? sheet = request.Sheet;
+                if (request.Kind == FontSourceKind.Sheet && sheet is null && !string.IsNullOrWhiteSpace(request.SheetPath))
+                {
+                    (sheet, sourceWarning) = ReadSheet(request.SheetPath!, token);
+                    loadedSheet = sheet;
+                }
+
+                if (request.Kind == FontSourceKind.Sheet && sheet is null)
+                {
+                    glyphs = new GlyphSet(request.Cell);
+                }
+                else
+                {
+                    GlyphSourceResult rendered = RenderSource(request, sheet, token);
+                    glyphs = rendered.Glyphs;
+                    missing = rendered.MissingCodes;
+                    diagnostics = rendered.Diagnostics;
+                }
             }
 
             if (glyphs is not null)
@@ -1039,6 +1055,8 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
                 Glyphs = glyphs,
                 Missing = missing,
                 SourceDiagnostics = diagnostics,
+                LoadedSheet = loadedSheet,
+                SourceWarning = sourceWarning,
                 Document = document,
                 Bytes = data.GetAllBytes(),
             };
@@ -1053,7 +1071,21 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
         }
     }
 
-    private GlyphSourceResult RenderSource(FontRequest request, CancellationToken token)
+    /// <summary>Читает лист по сохранённому пути в фоновом пересчёте; ошибка чтения — предупреждение (N-105).</summary>
+    private (RgbaImage? Image, string? Warning) ReadSheet(string path, CancellationToken token)
+    {
+        try
+        {
+            DecodedImage decoded = _decoder.Decode(path, token);
+            return (decoded.Frames[0], null);
+        }
+        catch (ImageLoadException ex)
+        {
+            return (null, UserText.ImageLoad(_loc, ex));
+        }
+    }
+
+    private GlyphSourceResult RenderSource(FontRequest request, RgbaImage? sheet, CancellationToken token)
     {
         IGlyphSource source = request.Kind switch
         {
@@ -1065,7 +1097,7 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
                 RenderMode = request.RenderMode,
                 Threshold = request.GlyphThreshold,
             }),
-            FontSourceKind.Sheet => new SheetGlyphSource(request.Sheet!, request.SheetPath ?? "sheet", request.SheetOptions),
+            FontSourceKind.Sheet => new SheetGlyphSource(sheet!, request.SheetPath ?? "sheet", request.SheetOptions),
             FontSourceKind.Import => new ImportGlyphSource(
                 new ImportedArray(request.ImportName, ImportedArrayKind.CInitializer, 1, request.ImportBytes ?? Array.Empty<byte>(), null),
                 request.ImportPath ?? "font.c",
@@ -1095,6 +1127,11 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
             return;
         }
 
+        if (result.LoadedSheet is not null && _sheet is null)
+        {
+            _sheet = result.LoadedSheet;
+        }
+
         if (result.Glyphs is not null && result.Glyphs.Cell == _table.Cell)
         {
             _table.ReplaceSource(result.Glyphs);
@@ -1115,10 +1152,16 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
             FillCode(result.Document);
         }
 
-        WarningText = string.Join(
-            Environment.NewLine,
-            _sourceDiagnostics.Concat(result.Document?.Diagnostics ?? Array.Empty<Diagnostic>())
-                .Select(item => UserText.Diagnostic(_loc, item)));
+        var warnings = new List<string>();
+        if (!string.IsNullOrEmpty(result.SourceWarning))
+        {
+            warnings.Add(result.SourceWarning);
+        }
+
+        warnings.AddRange(_sourceDiagnostics
+            .Concat(result.Document?.Diagnostics ?? Array.Empty<Diagnostic>())
+            .Select(item => UserText.Diagnostic(_loc, item)));
+        WarningText = string.Join(Environment.NewLine, warnings);
         OnPropertyChanged(nameof(MissingText));
         OnPropertyChanged(nameof(HasMissing));
         OnPropertyChanged(nameof(SizeLine));
@@ -1196,7 +1239,8 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
     private SourceJob JobForCurrentKind() => _sourceKind switch
     {
         FontSourceKind.TrueType when !string.IsNullOrWhiteSpace(_family) => SourceJob.Render,
-        FontSourceKind.Sheet when _sheet is not null => SourceJob.Render,
+        // Лист без пикселей, но с путём читается из файла в фоновом пересчёте (N-105).
+        FontSourceKind.Sheet when _sheet is not null || !string.IsNullOrWhiteSpace(_sheetPath) => SourceJob.Render,
         FontSourceKind.Import when _importBytes is not null => SourceJob.Render,
         FontSourceKind.Manual => SourceJob.Clear,
         _ => SourceJob.None,
@@ -1466,6 +1510,7 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
         OnPropertyChanged(nameof(IsTrueType));
         OnPropertyChanged(nameof(IsSheet));
         OnPropertyChanged(nameof(IsImport));
+        OnPropertyChanged(nameof(ShowSheetHint));
         OnPropertyChanged(nameof(ShowRanges));
         OnPropertyChanged(nameof(ShowGlyphThreshold));
         OnPropertyChanged(nameof(BitsEnabled));
@@ -1647,6 +1692,12 @@ public sealed partial class FontGeneratorViewModel : ObservableValidator, ICodeS
         public IReadOnlyList<int> Missing { get; init; } = Array.Empty<int>();
 
         public IReadOnlyList<Diagnostic> SourceDiagnostics { get; init; } = Array.Empty<Diagnostic>();
+
+        /// <summary>Лист, прочитанный из файла по сохранённому пути (N-105); кэшируется в Apply.</summary>
+        public RgbaImage? LoadedSheet { get; init; }
+
+        /// <summary>Неблокирующее предупреждение об ошибке чтения листа (N-105).</summary>
+        public string? SourceWarning { get; init; }
 
         public OutputDocument? Document { get; init; }
 
