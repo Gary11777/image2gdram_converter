@@ -29,14 +29,8 @@
                 <Button Content="{DynamicResource Button.VideoFrame}" Command="{Binding PickVideoFrameCommand}"
                         HorizontalAlignment="Left" Margin="0,0,0,6"
                         Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="140"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Field}" Text="{DynamicResource Label.Frame}"/>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}"
-                              Visibility="{Binding IsAnimated, Converter={StaticResource BoolToVis}}"/>
+                <Grid Margin="0,2" Visibility="{Binding IsAnimated, Converter={StaticResource BoolToVis}}">
+                    <ComboBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}"/>
                 </Grid>
                 <CheckBox Content="{DynamicResource Check.AllFrames}" IsChecked="{Binding ExportAllFrames}"
                           Visibility="{Binding IsAnimated, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0"/>

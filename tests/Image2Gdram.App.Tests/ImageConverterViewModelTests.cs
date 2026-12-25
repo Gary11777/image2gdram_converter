@@ -15,6 +15,35 @@ namespace Image2Gdram.App.Tests;
 public class ImageConverterViewModelTests
 {
     [Fact]
+    public void Empty_source_leaves_the_code_window_blank_until_an_image_is_opened()
+    {
+        using var harness = new Harness();
+        ImageConverterViewModel vm = harness.Image;
+
+        Assert.Empty(vm.CodeText);
+        Assert.False(vm.CanCopy);
+        Assert.False(vm.CanSaveOutput);
+
+        LoadWhite(vm);
+        Assert.StartsWith("/*", vm.CodeText, StringComparison.Ordinal);
+        Assert.True(vm.CanCopy);
+
+        vm.WidthText = "0";
+        string error = Assert.Single(
+            ((INotifyDataErrorInfo)vm).GetErrors(nameof(ImageConverterViewModel.WidthText)).Cast<object>()
+                .Select(item => item.ToString()!));
+        Assert.Equal(error, vm.CodeText);
+        Assert.False(vm.CanCopy);
+
+        vm.WidthText = "128";
+        Assert.StartsWith("/*", vm.CodeText, StringComparison.Ordinal);
+
+        vm.UnloadPixels();
+        Assert.Empty(vm.CodeText);
+        Assert.False(vm.CanCopy);
+    }
+
+    [Fact]
     public void Editing_a_preset_parameter_shows_custom_based_on_that_preset()
     {
         using var harness = new Harness();
