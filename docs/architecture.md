@@ -273,7 +273,7 @@ flowchart LR
 - `App` регистрирует CP1251, три обработчика необработанных исключений и показывает причину. `app.manifest` — `PerMonitorV2`. Просмотр при 100–200 % и замеры времени — сделаны на этапе 8.
 - Словарь `Resources/Strings.ru-RU.xaml`. Код берёт фразы через `ILocalizationService`. Дополнительный словарь — `Languages\<язык>.xaml` рядом с программой (с этапа 10 — `LoadExternal`, N-61).
 - `MainViewModel`: проект `.iiu`, запрос «Сохранить / Не сохранять / Отмена» (N-15), запись `settings.json` через секунду и при выходе.
-- `ImageConverterViewModel`: шаги 1–5, упаковка, вывод, пресеты, кадр GIF, правки и undo/redo, прямоугольник фрагмента (N-80). Пересчёт — `RecalcScheduler` (пауза 40 мс, отмена предыдущего). В тестах — `ImmediateRecalcScheduler`. С 0.1.18 список кадров GIF без подписи «Кадр»; пока исходник не открыт, окно кода пустое (N-102).
+- `ImageConverterViewModel`: шаги 1–5, упаковка, вывод, пресеты, кадр GIF, правки и undo/redo, прямоугольник фрагмента (N-80). Пересчёт — `RecalcScheduler` (пауза 40 мс, отмена предыдущего). В тестах — `ImmediateRecalcScheduler`. С 0.1.18 список кадров GIF без подписи «Кадр»; пока исходник не открыт, окно кода пустое (N-102). С 0.1.19 `ClipboardService` повторяет запись в буфер и не считает ошибкой `CLIPBRD_E_CANT_OPEN`, если данные уже скопированы (N-103).
 - `SourceCropControl`: исходник и прямоугольник фрагмента в `OnRender`. Вид вписывает объединение картинки и прямоугольника; на время перетаскивания масштаб вида заморожен.
 - `PixelGridControl`: один `WriteableBitmap`, масштаб 1…32 и «по размеру окна», линии сетки (N-54), мышь. `CodeView` на AvalonEdit подсвечивает байт по `ByteSpanMap`.
 - Диалоги, файлы и буфер — за интерфейсами, в тестах подменяются.
@@ -379,6 +379,8 @@ sequenceDiagram
 
 Состояние после доработки 0.1.17 (этапы V1–V4, проверено 2026-12-20: Debug и Release `--no-incremental` — 0/0; `.\build.ps1` — 2866 тестов, все зелёные: 2472 в `Image2Gdram.Core.Tests`, 311 в `Image2Gdram.App.Tests`, 41 в `Image2Gdram.Video.Mf.Tests`, 17 в `Image2Gdram.Fonts.Wpf.Tests`, 25 в `Image2Gdram.Imaging.Wic.Tests`). Добавлена функция вне ТЗ 1.0 — извлечение кадров из видео; формат `.iiu` остаётся версии 3, `settings.json` не менялся, вывод для не-видео источников не изменился.
 
+Состояние после доработки 0.1.19 (N-103): копирование в буфер обмена повторяет запись при занятости и не показывает ошибку, если данные уже скопированы.
+
 | Модуль | Состояние |
 |---|---|
 | Структура решения | **сделано (этапы 1–9):** `image2gdram_converter.sln` (папки `src`, `tests`, `tools`; 12 проектов), `Directory.Build.props`; приложение в `src/image2gdram_converter/`; `tools/compile-check.ps1`; `README.md`, `build.ps1`, `publish.ps1`, `run.ps1` |
@@ -399,7 +401,7 @@ sequenceDiagram
 | `tests/Image2Gdram.Imaging.Wic.Tests` | **сделано (этапы 2, 4, 9 и 10):** 25 тестов — декодер, PNG-лист, побайтное сравнение с `testdata/reference`, в том числе путь программы от PNG до BIN |
 | `tests/Image2Gdram.Fonts.Wpf.Tests` | **сделано (этап 4):** 17 тестов на системных шрифтах |
 | `tests/Image2Gdram.Video.Mf.Tests` | **сделано (этапы V1–V2, аудит V4):** 41 тест — декодер на сгенерированных роликах, источник кадров, копирование кадров, маппинг HRESULT (`MfErrorsTests`) |
-| `tests/Image2Gdram.App.Tests` | **сделано (этапы 6–8, 10 и V1–V4):** 311 тестов: сценарии ViewModel, словари, обработчики исключений, планировщик, валидация, DPI, время; видео — `VideoOpenTests`, `VideoFramePickerViewModelTests`, `VideoProjectTests`, `VideoErrorTextTests` (V4) |
+| `tests/Image2Gdram.App.Tests` | **сделано (этапы 6–8, 10 и V1–V4, 0.1.18–0.1.19):** 320 тестов: сценарии ViewModel, словари, обработчики исключений, планировщик, валидация, DPI, время; видео — `VideoOpenTests`, `VideoFramePickerViewModelTests`, `VideoProjectTests`, `VideoErrorTextTests` (V4); повтор записи в буфер — `ClipboardRetryTests` (N-103) |
 | `tools/UiProbe` | **сделано (этап 8, дополнен V2):** замеры п. 5.1 (`perf`), снимки при 100–200 % (`dpi`, включая диалог выбора кадра) и замеры декодирования кадров видео (`perf-video`) |
 | `tools/TestAssetsGenerator` | **сделано (этапы 2 и 9):** три PNG приложения Б, три листа шрифтов, `testdata/reference/` через `ReferencePacker` |
 | `tools/OutputSamples`, `tools/compile-check.ps1` | **сделано (этап 3):** образцы вывода и дымовая компиляция; на этой машине компиляция пропускается — компиляторов нет |
