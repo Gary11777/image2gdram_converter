@@ -1068,7 +1068,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
         if (_image is null)
         {
-            return new PreviewRequest { Kind = PreviewKind.Clear, Message = _loc.Get("Code.NoImage") };
+            return new PreviewRequest { Kind = PreviewKind.Clear, Message = null };
         }
 
         return new PreviewRequest
@@ -1115,7 +1115,7 @@ public sealed partial class ImageConverterViewModel : ObservableValidator, ICode
 
             if (bitmap is null)
             {
-                return new PreviewResult { Kind = PreviewKind.Clear, Message = _loc.Get("Code.NoImage") };
+                return new PreviewResult { Kind = PreviewKind.Clear, Message = null };
             }
 
             var info = new ImageSourceInfo(

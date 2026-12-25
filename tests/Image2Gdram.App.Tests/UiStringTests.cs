@@ -102,6 +102,16 @@ public class UiStringTests
     }
 
     [Fact]
+    public void Removed_frame_caption_and_empty_code_hint_are_absent()
+    {
+        var keys = TestFiles.LoadUiStrings();
+        Assert.False(keys.ContainsKey("Label.Frame"));
+        Assert.False(keys.ContainsKey("Code.NoImage"));
+        Assert.Equal("Кадр видео...", keys["Button.VideoFrame"]);
+        Assert.Equal("{0}    Кадр: {1}    Байт в кадре: 0x{2} ({3})", keys["Hover.Frame"]);
+    }
+
+    [Fact]
     public void Custom_preset_caption_matches_the_agreed_phrase()
     {
         var keys = TestFiles.LoadUiStrings();

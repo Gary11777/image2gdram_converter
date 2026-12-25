@@ -27,7 +27,6 @@
     <sys:String x:Key="Section.Packing">Упаковка</sys:String>
     <sys:String x:Key="Section.Output">Вывод</sys:String>
 
-    <sys:String x:Key="Label.Frame">Кадр</sys:String>
     <sys:String x:Key="Label.Background">Фон</sys:String>
     <sys:String x:Key="Label.Rotation">Поворот</sys:String>
     <sys:String x:Key="Label.Preset">Пресет</sys:String>
@@ -136,7 +135,6 @@
 
     <sys:String x:Key="Hover.Cell" xml:space="preserve">X: {0}    Y: {1}    Байт: 0x{2} ({3})    Значение байта: 0x{4}  {5}    Бит: {6}    Значение бита: {7}</sys:String>
     <sys:String x:Key="Hover.Frame" xml:space="preserve">{0}    Кадр: {1}    Байт в кадре: 0x{2} ({3})</sys:String>
-    <sys:String x:Key="Code.NoImage">Откройте изображение BMP, PNG, JPEG, GIF или видео MP4, MOV, M4V, 3GP.</sys:String>
     <sys:String x:Key="Status.Result">{0}x{1}, {2}</sys:String>
     <sys:String x:Key="Status.CropFragment">Фрагмент {0} x {1}</sys:String>
 
